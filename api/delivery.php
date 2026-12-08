@@ -399,6 +399,9 @@ if ($method === 'PUT' && preg_match('|/delivery/(\d+)$|', $_SERVER['PATH_INFO'] 
 
         // Delivered quantity depends on the restock mode:
         // Beginning Inventory (out of stock) -> beginning_inv; Transfer In (default) -> transfer_in
+        // For Partial, the frontend sends the ACTUAL received quantity in transfer_in/beginning_inv
+        // For Confirmed, the frontend sends the FULL ordered quantity
+        // For Not Delivered (washout), the frontend sends 0
         if ($isBeginningInventory) {
             $newNetQty = $beginningInv - $rejects;
             $oldNetQty = (float) $delivery['beginning_inv'] - (float) $delivery['rejects'];
@@ -412,6 +415,8 @@ if ($method === 'PUT' && preg_match('|/delivery/(\d+)$|', $_SERVER['PATH_INFO'] 
 
         if (!in_array($oldStatusNorm, $stockAddingStatuses, true) && in_array($newStatusNorm, $stockAddingStatuses, true)) {
             // Was not Confirmed/Partial, now Confirmed/Partial - add stock
+            // For Partial: $newNetQty is the ACTUAL received quantity (from inline field)
+            // For Confirmed: $newNetQty is the FULL ordered quantity
             if ($newNetQty > 0) {
                 query(
                     "UPDATE inventory_items SET stock_quantity = stock_quantity + ? WHERE inventory_id = ?",
@@ -429,14 +434,18 @@ if ($method === 'PUT' && preg_match('|/delivery/(\d+)$|', $_SERVER['PATH_INFO'] 
                 );
             }
         } elseif (in_array($oldStatusNorm, $stockAddingStatuses, true) && !in_array($newStatusNorm, $stockAddingStatuses, true)) {
-            // Was Confirmed/Partial, now not Confirmed/Partial - remove stock
+            // Was Confirmed/Partial, now not Confirmed/Partial (Not Delivered or New Menu) - REMOVE stock
+            // Washout: reverse the previously added stock ($oldNetQty)
             if ($oldNetQty > 0) {
                 query(
                     "UPDATE inventory_items SET stock_quantity = stock_quantity - ? WHERE inventory_id = ?",
                     [$oldNetQty, $delivery['inventory_id']]
                 );
 
-                $remarks = $isBeginningInventory ? 'Delivery unconfirmed (beginning inv)' : 'Delivery unconfirmed (updated)';
+                $remarks = $isBeginningInventory ? 'Delivery washed out (beginning inv)' : 'Delivery washed out';
+                if ($oldStatusNorm === 'Partial') {
+                    $remarks = $isBeginningInventory ? 'Partial delivery washed out (beginning inv)' : 'Partial delivery washed out';
+                }
                 query(
                     "INSERT INTO stock_movements (inventory_id, movement_type, quantity_changed, remarks, user_id)
                      VALUES (?,?,?,?,?)",
@@ -446,6 +455,8 @@ if ($method === 'PUT' && preg_match('|/delivery/(\d+)$|', $_SERVER['PATH_INFO'] 
         } elseif (in_array($oldStatusNorm, $stockAddingStatuses, true) && in_array($newStatusNorm, $stockAddingStatuses, true)) {
             // Inline Edit (REF): a confirmed/partial delivery whose delivered quantity
             // changed stays confirmed/partial - apply the delta so stock matches.
+            // For Partial: delta is the change in actual received quantity
+            // For Confirmed: delta is the change in ordered quantity
             $delta = $newNetQty - $oldNetQty;
             if (abs($delta) > 0.0001) {
                 $movementType = $delta > 0 ? 'stock_in' : 'stock_out';
@@ -454,6 +465,9 @@ if ($method === 'PUT' && preg_match('|/delivery/(\d+)$|', $_SERVER['PATH_INFO'] 
                     [$delta, $delivery['inventory_id']]
                 );
                 $remarks = $isBeginningInventory ? 'Delivery edited (beginning inv delta)' : 'Delivery edited (quantity delta)';
+                if ($oldStatusNorm === 'Partial' || $newStatusNorm === 'Partial') {
+                    $remarks = $isBeginningInventory ? 'Partial delivery edited (beginning inv delta)' : 'Partial delivery edited (quantity delta)';
+                }
                 query(
                     "INSERT INTO stock_movements (inventory_id, movement_type, quantity_changed, remarks, user_id)
                      VALUES (?,?,?,?,?)",

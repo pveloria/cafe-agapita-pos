@@ -3711,14 +3711,32 @@ document.addEventListener('DOMContentLoaded', () => {
     async function updateDeliveryStatusViaAPI(id, newStatus, rec) {
         try {
             const payload = { status: newStatus };
-            // For Partial confirmations, transfer_in carries the delivered quantity
-            if (newStatus === 'Partial' && rec && rec.transferIn !== undefined) {
-                payload.transfer_in = rec.transferIn;
+            // For Partial: use the inline transferIn/beginning field as the ACTUAL received quantity
+            if (newStatus === 'Partial' && rec) {
+                if (rec.is_beginning_inventory) {
+                    payload.beginning_inv = rec.beginning; // actual received for Beginning Inventory mode
+                } else {
+                    payload.transfer_in = rec.transferIn; // actual received for Transfer In mode
+                }
                 payload.rejects = rec.rejects || 0;
             }
-            // For Out of Stock deliveries marked Delivered, send beginning_inv as the delivered quantity
-            if (newStatus === 'Confirmed' && rec && rec.is_beginning_inventory) {
-                payload.beginning_inv = rec.beginning;
+            // For Confirmed: send the full ordered quantity (prevents double-addition if already confirmed)
+            if (newStatus === 'Confirmed' && rec) {
+                if (rec.is_beginning_inventory) {
+                    payload.beginning_inv = rec.beginning;
+                } else {
+                    payload.transfer_in = rec.transferIn;
+                }
+                payload.rejects = rec.rejects || 0;
+            }
+            // For Not Delivered (washout): send zero quantities so API reverses any previously added stock
+            if (newStatus === 'Not Delivered' && rec) {
+                if (rec.is_beginning_inventory) {
+                    payload.beginning_inv = 0;
+                } else {
+                    payload.transfer_in = 0;
+                }
+                payload.rejects = rec.rejects || 0;
             }
             const result = await window.api.updateDeliveryRecord(id, payload);
             if (result && result.ok) {
@@ -3853,6 +3871,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // REF rule: changing TRANSFER IN on a Confirmed row (or lowering it)
         // makes the status Partial on save.
+        // For Partial: the transfer_in/beginning field now represents the ACTUAL received quantity
         let nextStatus = rec.status;
         if (nextTransferIn !== prevTransferIn && (wasConfirmed || nextTransferIn < prevTransferIn)) {
             nextStatus = 'Partial';
@@ -4576,23 +4595,27 @@ function renderDeliveryTable() {
         closeConfirmDeliveryModal();
 
         try {
-            // For "Yes, Correct": mark Confirmed and add checked items to stock
-            // For "No, Mark as Partial": add checked items to stock, keep order with Partial status
+            // For "Yes, Correct": mark Confirmed and add full ordered quantity to stock
+            // For "No, Mark as Partial": add ONLY the actual received quantity to stock, washout remainder
             const newStatus = correct ? 'Confirmed' : 'Partial';
 
-            // Get the delivery quantity from the record
-            const deliveredQty = rec.transferIn || rec.beginning || 0;
             const rejects = rec.rejects || 0;
-            const netQty = deliveredQty - rejects;
+            let payload = { status: newStatus, rejects: rejects };
 
-            const payload = {
-                status: newStatus,
-                transfer_in: deliveredQty,
-                rejects: rejects
-            };
-
-            if (rec.is_beginning_inventory) {
-                payload.beginning_inv = rec.beginning;
+            if (newStatus === 'Confirmed') {
+                // Confirmed: use full ordered quantity
+                if (rec.is_beginning_inventory) {
+                    payload.beginning_inv = rec.beginning;
+                } else {
+                    payload.transfer_in = rec.transferIn;
+                }
+            } else {
+                // Partial: use the inline field as ACTUAL received quantity
+                if (rec.is_beginning_inventory) {
+                    payload.beginning_inv = rec.beginning;
+                } else {
+                    payload.transfer_in = rec.transferIn;
+                }
             }
 
             const result = await window.api.updateDeliveryRecord(id, payload);

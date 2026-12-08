@@ -380,7 +380,6 @@ if ($method === 'POST' && str_starts_with($_SERVER['PATH_INFO'] ?? '', '/menu/it
             'price' => ['required', 'positiveDecimal', 2],
             'is_active' => ['nullable', 'boolean'],
             'description' => ['nullable', 'string'],
-            'stock_quantity' => ['nullable', 'numeric'],
         ];
 
         $validation = validateFields($rules);
@@ -400,7 +399,6 @@ if ($method === 'POST' && str_starts_with($_SERVER['PATH_INFO'] ?? '', '/menu/it
         $price = $validation['data']['price'];
         $isActive = !empty($validation['data']['is_active']) ? 1 : 0;
         $description = $validation['data']['description'] ?? null;
-        $stockQuantity = isset($validation['data']['stock_quantity']) ? (int) $validation['data']['stock_quantity'] : 50;
 
         // Verify category exists and is active
         $category = fetchOne(
@@ -419,9 +417,9 @@ if ($method === 'POST' && str_starts_with($_SERVER['PATH_INFO'] ?? '', '/menu/it
 
         // Insert menu item (menu_items has no created_by column in this schema)
         $result = query(
-            "INSERT INTO menu_items (category_id, item_name, description, price, is_active, stock_quantity)
-             VALUES (?,?,?,?,?,?)",
-            [$categoryId, $itemName, $description, $price, $isActive, $stockQuantity]
+            "INSERT INTO menu_items (category_id, item_name, description, price, is_active)
+             VALUES (?,?,?,?,?)",
+            [$categoryId, $itemName, $description, $price, $isActive]
         );
 
         $menuItemId = (int) db()->lastInsertId();
