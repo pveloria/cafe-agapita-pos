@@ -22,14 +22,6 @@ Attach the following screenshots to this folder for documentation:
 | `09-reports.png` | Reports dashboard (daily sales, top items) |
 | `10-users-management.png` | Users/Roles/Permissions management |
 
-## Capture Guidelines
-
-- **Resolution**: 1920×1080 or 1366×768 minimum
-- **Format**: PNG (preferred) or JPG
-- **Browser**: Chrome/Edge with dev tools closed
-- **Data**: Use realistic sample data (not empty tables)
-- **Theme**: Light mode (default)
-
 ## How to Add
 
 1. Take screenshot
