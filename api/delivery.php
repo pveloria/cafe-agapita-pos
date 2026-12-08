@@ -407,37 +407,45 @@ if ($method === 'PUT' && preg_match('|/delivery/(\d+)$|', $_SERVER['PATH_INFO'] 
             $oldNetQty = (float) $delivery['transfer_in'] - (float) $delivery['rejects'];
         }
 
-        if ($oldStatusNorm !== 'Confirmed' && $newStatusNorm === 'Confirmed') {
-            // Was not confirmed, now confirmed - add stock
+        // Statuses that add stock to inventory when transitioning TO them
+        $stockAddingStatuses = ['Confirmed', 'Partial'];
+
+        if (!in_array($oldStatusNorm, $stockAddingStatuses, true) && in_array($newStatusNorm, $stockAddingStatuses, true)) {
+            // Was not Confirmed/Partial, now Confirmed/Partial - add stock
             if ($newNetQty > 0) {
                 query(
                     "UPDATE inventory_items SET stock_quantity = stock_quantity + ? WHERE inventory_id = ?",
                     [$newNetQty, $delivery['inventory_id']]
                 );
 
+                $remarks = $isBeginningInventory ? 'Delivery confirmed (beginning inv)' : 'Delivery confirmed (updated)';
+                if ($newStatusNorm === 'Partial') {
+                    $remarks = $isBeginningInventory ? 'Partial delivery confirmed (beginning inv)' : 'Partial delivery confirmed';
+                }
                 query(
                     "INSERT INTO stock_movements (inventory_id, movement_type, quantity_changed, remarks, user_id)
                      VALUES (?,?,?,?,?)",
-                    [$delivery['inventory_id'], 'stock_in', $newNetQty, $isBeginningInventory ? 'Delivery confirmed (beginning inv)' : 'Delivery confirmed (updated)', currentUserId()]
+                    [$delivery['inventory_id'], 'stock_in', $newNetQty, $remarks, currentUserId()]
                 );
             }
-        } elseif ($oldStatusNorm === 'Confirmed' && $newStatusNorm !== 'Confirmed') {
-            // Was confirmed, now not confirmed - remove stock
+        } elseif (in_array($oldStatusNorm, $stockAddingStatuses, true) && !in_array($newStatusNorm, $stockAddingStatuses, true)) {
+            // Was Confirmed/Partial, now not Confirmed/Partial - remove stock
             if ($oldNetQty > 0) {
                 query(
                     "UPDATE inventory_items SET stock_quantity = stock_quantity - ? WHERE inventory_id = ?",
                     [$oldNetQty, $delivery['inventory_id']]
                 );
 
+                $remarks = $isBeginningInventory ? 'Delivery unconfirmed (beginning inv)' : 'Delivery unconfirmed (updated)';
                 query(
                     "INSERT INTO stock_movements (inventory_id, movement_type, quantity_changed, remarks, user_id)
                      VALUES (?,?,?,?,?)",
-                    [$delivery['inventory_id'], 'stock_out', -$oldNetQty, $isBeginningInventory ? 'Delivery unconfirmed (beginning inv)' : 'Delivery unconfirmed (updated)', currentUserId()]
+                    [$delivery['inventory_id'], 'stock_out', -$oldNetQty, $remarks, currentUserId()]
                 );
             }
-        } elseif ($oldStatusNorm === 'Confirmed' && $newStatusNorm === 'Confirmed') {
-            // Inline Edit (REF): a confirmed delivery whose delivered quantity
-            // changed stays confirmed - apply the delta so stock matches.
+        } elseif (in_array($oldStatusNorm, $stockAddingStatuses, true) && in_array($newStatusNorm, $stockAddingStatuses, true)) {
+            // Inline Edit (REF): a confirmed/partial delivery whose delivered quantity
+            // changed stays confirmed/partial - apply the delta so stock matches.
             $delta = $newNetQty - $oldNetQty;
             if (abs($delta) > 0.0001) {
                 $movementType = $delta > 0 ? 'stock_in' : 'stock_out';
@@ -445,10 +453,11 @@ if ($method === 'PUT' && preg_match('|/delivery/(\d+)$|', $_SERVER['PATH_INFO'] 
                     "UPDATE inventory_items SET stock_quantity = stock_quantity + ? WHERE inventory_id = ?",
                     [$delta, $delivery['inventory_id']]
                 );
+                $remarks = $isBeginningInventory ? 'Delivery edited (beginning inv delta)' : 'Delivery edited (quantity delta)';
                 query(
                     "INSERT INTO stock_movements (inventory_id, movement_type, quantity_changed, remarks, user_id)
                      VALUES (?,?,?,?,?)",
-                    [$delivery['inventory_id'], $movementType, $delta, $isBeginningInventory ? 'Delivery edited (beginning inv delta)' : 'Delivery edited (quantity delta)', currentUserId()]
+                    [$delivery['inventory_id'], $movementType, $delta, $remarks, currentUserId()]
                 );
             }
         }

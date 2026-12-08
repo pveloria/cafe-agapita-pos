@@ -3685,6 +3685,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     minStock: record.min_stock !== undefined ? parseFloat(record.min_stock) : 0,
                     rejects: record.rejects !== undefined ? parseFloat(record.rejects) : 0,
                     type: record.item_type || record.item_name,
+                    itemType: record.item_type || record.item_name, // For "New Menu" detection
                     category: record.category_name || 'Uncategorized',
                     status: record.status === 'Confirm' ? 'Confirmed' : record.status,
                     date: record.delivery_date,
@@ -4056,10 +4057,13 @@ function renderDeliveryTable() {
         const lockTitle = isLocked ? ' title="Locked: item still out of stock"' : '';
 
         if (r.status === 'Confirmed' || r.status === 'Partial') {
+            // × button to mark as Not Delivered (wash out, 0 stock added)
             return `<button class="btn-toggle-status icon-red" data-id="${r.id}" title="Mark Not Delivered"${disabled}${lockTitle}><i class='bx bx-x'></i></button>`;
         } else if (r.status === 'Not Delivered') {
+            // Check button to mark as Confirmed (opens confirmation modal)
             return `<button class="btn-toggle-status icon-green" data-id="${r.id}" title="Mark Confirmed"${disabled}${lockTitle}><i class='bx bx-check'></i></button>`;
         } else if (r.status === 'New Menu') {
+            // Package icon to view menu
             return `<button class="btn-toggle-status icon-yellow" data-id="${r.id}" title="View Menu"${disabled}${lockTitle}><i class='bx bx-package'></i></button>`;
         }
         return '';
@@ -4070,13 +4074,14 @@ function renderDeliveryTable() {
         const disabled = isLocked ? 'disabled' : '';
         const lockTitle = isLocked ? ' title="Locked: item still out of stock"' : '';
 
-        if (r.status === 'Confirmed') {
+        if (r.status === 'Confirmed' || r.status === 'Partial') {
+            // Confirm Delivery button - opens confirmation modal
             return `<button class="btn-status-action btn-confirm-delivery" data-id="${r.id}"${disabled}${lockTitle}><i class='bx bx-check'></i> Confirm Delivery</button>`;
         } else if (r.status === 'Not Delivered') {
+            // Not Delivered button - marks as Not Delivered (wash out)
             return `<button class="btn-status-action btn-not-delivered" data-id="${r.id}"${disabled}${lockTitle}><i class='bx bx-x'></i> Not Delivered</button>`;
-        } else if (r.status === 'Partial') {
-            return `<button class="btn-status-action btn-partial" data-id="${r.id}"${disabled}${lockTitle}><i class='bx bx-check'></i> Confirm Delivery</button>`;
         } else if (r.status === 'New Menu') {
+            // New Menu button - marks as New Menu
             return `<button class="btn-status-action btn-new-menu" data-id="${r.id}"${disabled}${lockTitle}><i class='bx bx-check'></i> New Menu</button>`;
         }
         return '';
@@ -4349,8 +4354,8 @@ function renderDeliveryTable() {
                 const toggleBtn = e.target.closest('.btn-toggle-status');
                 const mainActionBtn = e.target.closest('.btn-status-action');
 
-                if (toggleBtn || mainActionBtn) {
-                    const id = (toggleBtn || mainActionBtn).getAttribute('data-id');
+                if (toggleBtn) {
+                    const id = toggleBtn.getAttribute('data-id');
                     // data-id is a string, delivery_id is a number - compare as strings
                     const rec = deliveryRecords.find(item => String(item.id) === String(id));
                     if (!rec) return;
@@ -4361,25 +4366,44 @@ function renderDeliveryTable() {
                         return;
                     }
 
-                    // Determine new status based on button clicked and current status
+                    // Toggle button cycles: Confirmed -> Not Delivered -> Partial -> New Menu -> Confirmed
                     let newStatus = rec.status;
-                    const isToggle = !!toggleBtn;
-
-                    if (isToggle) {
-                        // Toggle button cycles: Confirmed -> Not Delivered -> Partial -> New Menu -> Confirmed
-                        if (rec.status === 'Confirmed') newStatus = 'Not Delivered';
-                        else if (rec.status === 'Not Delivered') newStatus = 'Partial';
-                        else if (rec.status === 'Partial') newStatus = 'New Menu';
-                        else newStatus = 'Confirmed';
-                    } else {
-                        // Main action button: Confirm Delivery re-confirms; Not Delivered / New Menu buttons re-assert status
-                        if (rec.status === 'Confirmed' || rec.status === 'Partial') newStatus = 'Confirmed';
-                        else newStatus = rec.status;
-                    }
+                    if (rec.status === 'Confirmed') newStatus = 'Not Delivered';
+                    else if (rec.status === 'Not Delivered') newStatus = 'Partial';
+                    else if (rec.status === 'Partial') newStatus = 'New Menu';
+                    else newStatus = 'Confirmed';
 
                     // Persist to API so MySQL stock stays in sync
                     if (newStatus !== rec.status) {
                         updateDeliveryStatusViaAPI(id, newStatus, rec);
+                    }
+                }
+
+                if (mainActionBtn) {
+                    const id = mainActionBtn.getAttribute('data-id');
+                    const rec = deliveryRecords.find(item => String(item.id) === String(id));
+                    if (!rec) return;
+
+                    // Block UI actions on locked rows
+                    if (isPendingRowLocked(rec)) {
+                        showToast('Cannot modify: item is still out of stock. Restock first or confirm delivery.');
+                        return;
+                    }
+
+                    // Main action button behavior:
+                    // - Confirmed/Partial: Open confirmation modal (user confirms correct/partial)
+                    // - Not Delivered: Mark as Not Delivered (wash out, 0 stock added)
+                    // - New Menu: Mark as New Menu
+                    if (rec.status === 'Confirmed' || rec.status === 'Partial') {
+                        // Open confirmation modal for Confirmed/Partial -> Confirmed transition
+                        const isPartialMode = rec.status === 'Partial';
+                        openConfirmDeliveryModal(id, rec.name, isPartialMode);
+                    } else if (rec.status === 'Not Delivered') {
+                        // Mark as Not Delivered - wash out with 0 stock added
+                        updateDeliveryStatusViaAPI(id, 'Not Delivered', rec);
+                    } else if (rec.status === 'New Menu') {
+                        // Mark as New Menu (keep as is)
+                        updateDeliveryStatusViaAPI(id, 'New Menu', rec);
                     }
                 }
 
@@ -4507,6 +4531,146 @@ function renderDeliveryTable() {
     }
     if (confirmDeleteDeliveryBtn) {
         confirmDeleteDeliveryBtn.addEventListener('click', confirmDeleteDelivery);
+    }
+
+    // ==========================================
+    // DELIVERY CONFIRM MODAL (Confirm / Partial)
+    // Opens when clicking Confirm Delivery on Not Delivered/Partial rows
+    // ==========================================
+    let pendingConfirmDeliveryId = null;
+    let pendingConfirmDeliveryIsPartial = false;
+
+    const confirmDeliveryModal = document.getElementById('confirmDeliveryModal');
+    const confirmDeliveryModalTitle = document.getElementById('confirmDeliveryModalTitle');
+    const confirmDeliveryItemName = document.getElementById('confirmDeliveryItemName');
+    const closeConfirmDeliveryModalBtn = document.getElementById('closeConfirmDeliveryModal');
+    const cancelConfirmDeliveryBtn = document.getElementById('cancelConfirmDeliveryBtn');
+    const btnConfirmCorrect = document.getElementById('btnConfirmCorrect');
+    const btnConfirmPartial = document.getElementById('btnConfirmPartial');
+
+    function openConfirmDeliveryModal(deliveryId, itemName, isPartialMode = false) {
+        pendingConfirmDeliveryId = deliveryId;
+        pendingConfirmDeliveryIsPartial = isPartialMode;
+        if (confirmDeliveryModalTitle) confirmDeliveryModalTitle.textContent = isPartialMode ? 'Confirm Partial Delivery' : 'Confirm Delivery';
+        if (confirmDeliveryItemName) confirmDeliveryItemName.textContent = itemName || 'this item';
+        // Show/hide partial button based on whether we're confirming from Not Delivered or Partial
+        if (btnConfirmPartial) {
+            btnConfirmPartial.style.display = isPartialMode ? 'flex' : 'flex'; // Always show for now
+        }
+        if (confirmDeliveryModal) confirmDeliveryModal.classList.remove('hidden');
+    }
+
+    function closeConfirmDeliveryModal() {
+        pendingConfirmDeliveryId = null;
+        pendingConfirmDeliveryIsPartial = false;
+        if (confirmDeliveryModal) confirmDeliveryModal.classList.add('hidden');
+    }
+
+    async function handleConfirmDelivery(correct) {
+        if (pendingConfirmDeliveryId === null) return;
+        const id = pendingConfirmDeliveryId;
+        const isPartial = pendingConfirmDeliveryIsPartial;
+        const rec = deliveryRecords.find(item => String(item.id) === String(id));
+        if (!rec) return;
+
+        closeConfirmDeliveryModal();
+
+        try {
+            // For "Yes, Correct": mark Confirmed and add checked items to stock
+            // For "No, Mark as Partial": add checked items to stock, keep order with Partial status
+            const newStatus = correct ? 'Confirmed' : 'Partial';
+
+            // Get the delivery quantity from the record
+            const deliveredQty = rec.transferIn || rec.beginning || 0;
+            const rejects = rec.rejects || 0;
+            const netQty = deliveredQty - rejects;
+
+            const payload = {
+                status: newStatus,
+                transfer_in: deliveredQty,
+                rejects: rejects
+            };
+
+            if (rec.is_beginning_inventory) {
+                payload.beginning_inv = rec.beginning;
+            }
+
+            const result = await window.api.updateDeliveryRecord(id, payload);
+            if (result && result.ok) {
+                rec.status = newStatus;
+
+                // If "New Menu" item is confirmed, add it to Menu table with is_active = 0
+                if (correct && rec.itemType === 'New Menu' && rec.inventory_id) {
+                    await addNewMenuToMenuTable(rec);
+                }
+
+                showToast('Delivery marked ' + (newStatus === 'Confirm' ? 'Confirmed' : newStatus));
+                renderDeliveryTable();
+
+                // Re-sync everything downstream of stock
+                if (window.adminAPI?.loadKitchenInventory) await window.adminAPI.loadKitchenInventory();
+                if (window.adminAPI?.loadBeverageInventory) await window.adminAPI.loadBeverageInventory();
+                if (window.adminAPI?.loadCakeInventory) await window.adminAPI.loadCakeInventory();
+                if (window.adminAPI?.loadStockAlerts) await window.adminAPI.loadStockAlerts();
+                if (window.adminAPI?.loadDashboardData) await window.adminAPI.loadDashboardData();
+                if (typeof renderDashboard === 'function') renderDashboard();
+                window.dispatchEvent(new CustomEvent('admin:daily-inventory-refresh'));
+            } else {
+                showToast(result?.error || 'Failed to update delivery status.', true);
+            }
+        } catch (error) {
+            console.error('Failed to confirm delivery:', error);
+            showToast(error.message || 'Failed to confirm delivery.', true);
+        }
+    }
+
+    async function addNewMenuToMenuTable(rec) {
+        try {
+            // Get the category ID - map inventory category to menu category
+            let categoryId = rec.inventory_category_id;
+            if (!categoryId) {
+                // Default to Kitchen category (category_id = 1)
+                categoryId = 1;
+            }
+
+            // Insert into menu_items with is_active = 0 (Unavailable) via API
+            const result = await window.api.createMenuItem({
+                category_id: categoryId,
+                item_name: rec.name,
+                description: '',
+                price: 0,
+                is_active: 0,
+                stock_quantity: rec.minStock || 0
+            });
+
+            if (result && result.ok) {
+                showToast('New Menu added to Menu tab as Unavailable');
+                // Refresh menu items
+                if (window.adminAPI?.loadMenuItems) {
+                    await window.adminAPI.loadMenuItems();
+                }
+            }
+        } catch (error) {
+            console.error('Failed to add New Menu to Menu table:', error);
+        }
+    }
+
+    if (closeConfirmDeliveryModalBtn) {
+        closeConfirmDeliveryModalBtn.addEventListener('click', closeConfirmDeliveryModal);
+    }
+    if (cancelConfirmDeliveryBtn) {
+        cancelConfirmDeliveryBtn.addEventListener('click', closeConfirmDeliveryModal);
+    }
+    if (confirmDeliveryModal) {
+        confirmDeliveryModal.addEventListener('click', (e) => {
+            if (e.target === confirmDeliveryModal) closeConfirmDeliveryModal();
+        });
+    }
+    if (btnConfirmCorrect) {
+        btnConfirmCorrect.addEventListener('click', () => handleConfirmDelivery(true));
+    }
+    if (btnConfirmPartial) {
+        btnConfirmPartial.addEventListener('click', () => handleConfirmDelivery(false));
     }
 
     initDeliveryModule();

@@ -1835,6 +1835,26 @@
                     </div>
                 </div>
             </div>
+
+            <!-- MODAL: Delivery Confirmation (Confirm / Partial) -->
+            <div class="delivery-modal-backdrop hidden" id="confirmDeliveryModal">
+                <div class="delivery-modal delivery-confirm-modal">
+                    <button type="button" class="delivery-delete-close" id="closeConfirmDeliveryModal" aria-label="Close">&times;</button>
+                    <h3 class="delivery-delete-title" id="confirmDeliveryModalTitle">Confirm Delivery</h3>
+                    <p class="delete-modal-subtitle">Is the delivery for <strong id="confirmDeliveryItemName"></strong> correct?</p>
+                    <div class="confirm-delivery-options">
+                        <button type="button" class="btn-confirm-correct" id="btnConfirmCorrect">
+                            <i class='bx bx-check'></i> Yes, Correct
+                        </button>
+                        <button type="button" class="btn-confirm-partial" id="btnConfirmPartial">
+                            <i class='bx bx-package'></i> No, Mark as Partial
+                        </button>
+                    </div>
+                    <div class="modal-buttons delivery-confirm-actions">
+                        <button type="button" class="btn-cancel" id="cancelConfirmDeliveryBtn">Cancel</button>
+                    </div>
+                </div>
+            </div>
         </section>
     
         <!-- MENU -->
