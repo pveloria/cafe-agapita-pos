@@ -2194,13 +2194,13 @@ function validatePaymentDetails(totalAmount) {
 // TAX & SERVICE CHARGE CALCULATION HELPERS
 // ==========================================
 function calculateTotals(cart, discountPct) {
-    // 1. Subtotal = sum of (unit_price * qty) across cart items
+    // 1. Subtotal = sum of (unit_price * qty) across ALL cart items (Dine-In + Take-Out)
     const subtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
 
     // 2. Discount Amount = subtotal * (discountPercent / 100), rounded to 2 decimals
     const discountAmount = discountPct > 0 ? +(subtotal * (discountPct / 100)).toFixed(2) : 0;
 
-    // 3. Gross = max(0, subtotal - discountAmount) — VAT-inclusive gross sales
+    // 3. Gross = max(0, subtotal - discountAmount) — VAT-inclusive gross sales (ALL items)
     const gross = Math.max(0, +(subtotal - discountAmount).toFixed(2));
 
     // 4. Net Sales (Net of VAT) = gross / 1.12, rounded to 2 decimals
@@ -2209,8 +2209,19 @@ function calculateTotals(cart, discountPct) {
     // 5. 12% VAT = gross - netTax (ensures netTax + vatAmount === gross with zero 1-cent drift)
     const vatAmount = +(gross - netTax).toFixed(2);
 
-    // 6. 6% Service Charge = netTax * 0.06, rounded to 2 decimals
-    const serviceCharge = +(netTax * 0.06).toFixed(2);
+    // 6. 6% Service Charge = calculated ONLY on Dine-In items
+    //    - Compute Dine-In subtotal
+    const dineInSubtotal = cart
+        .filter(item => item.type === 'DINE IN')
+        .reduce((sum, item) => sum + item.price * item.qty, 0);
+
+    //    - Apply same discount proportion to Dine-In portion
+    const dineInDiscountAmount = discountPct > 0 ? +(dineInSubtotal * (discountPct / 100)).toFixed(2) : 0;
+    const dineInGross = Math.max(0, +(dineInSubtotal - dineInDiscountAmount).toFixed(2));
+    const dineInNetTax = +(dineInGross / 1.12).toFixed(2);
+
+    //    - Service Charge = 6% of Dine-In Net Sales
+    const serviceCharge = +(dineInNetTax * 0.06).toFixed(2);
 
     // 7. Total Amount Due = gross + serviceCharge (VAT is inside gross; service charge added on top)
     const totalDue = +(gross + serviceCharge).toFixed(2);

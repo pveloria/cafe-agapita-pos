@@ -379,25 +379,27 @@ if ($method === 'POST' && str_starts_with($_SERVER['PATH_INFO'] ?? '', '/orders'
 
         // Accept tax/service charge fields from frontend (new breakdown)
         // Frontend sends: subtotal, discount_amount, net_amount, vat_amount, service_charge, total_amount
+        // Service Charge is now calculated ONLY on Dine-In items (frontend has item type info)
         $discountAmount = isset($raw['discount_amount']) ? round((float) $raw['discount_amount'], 2) : 0.0;
         $netAmount = isset($raw['net_amount']) ? round((float) $raw['net_amount'], 2) : round($subtotal - $discountAmount, 2);
         $vatAmount = isset($raw['vat_amount']) ? round((float) $raw['vat_amount'], 2) : 0.0;
         $serviceCharge = isset($raw['service_charge']) ? round((float) $raw['service_charge'], 2) : 0.0;
         $totalAmount = isset($raw['total_amount']) ? round((float) $raw['total_amount'], 2) : round($subtotal - $discountAmount + $serviceCharge, 2);
 
-        // Validate that frontend calculations match our expectations (with small tolerance for rounding)
+        // Validate net_amount, vat_amount, and total consistency (allowing for frontend's Dine-In-only service charge)
+        // We verify: gross = subtotal - discount, net = gross/1.12, vat = gross - net, total = gross + service_charge
         $expectedGross = round($subtotal - $discountAmount, 2);
         $expectedNet = round($expectedGross / 1.12, 2);
         $expectedVat = round($expectedGross - $expectedNet, 2);
-        $expectedService = round($expectedNet * 0.06, 2);
-        $expectedTotal = round($expectedGross + $expectedService, 2);
+        $expectedTotal = round($expectedGross + $serviceCharge, 2); // Use frontend's service_charge
 
-        // If client didn't send breakdown or sent invalid values, recalculate server-side
-        if ($discountAmount < 0 || abs($netAmount - $expectedNet) > 0.02 || abs($vatAmount - $expectedVat) > 0.02 || abs($serviceCharge - $expectedService) > 0.02 || abs($totalAmount - $expectedTotal) > 0.02) {
+        // If client didn't send breakdown or sent invalid values for net/vat/total, recalculate server-side
+        // Service charge is trusted from frontend (calculated on Dine-In items only)
+        if ($discountAmount < 0 || abs($netAmount - $expectedNet) > 0.02 || abs($vatAmount - $expectedVat) > 0.02 || abs($totalAmount - $expectedTotal) > 0.02) {
             $discountAmount = 0.0; // Will be overridden if client sent valid discount
             $netAmount = $expectedNet;
             $vatAmount = $expectedVat;
-            $serviceCharge = $expectedService;
+            // Keep frontend's service_charge (Dine-In only calculation)
             $totalAmount = $expectedTotal;
         }
 
@@ -1176,11 +1178,13 @@ if ($method === 'PUT' && preg_match('|/orders/(\d+)/items$|', $_SERVER['PATH_INF
             $newSubtotal = round($newSubtotal, 2);
 
             // Use passed totals from frontend if provided, otherwise recalculate
+            // Service charge is calculated on Dine-In items only (frontend has item type info)
             $finalSubtotal = $subtotal ?? $newSubtotal;
             $finalDiscountAmount = $discountAmount ?? 0.0;
             $finalNetAmount = $netAmount ?? round($finalSubtotal / 1.12, 2);
             $finalVatAmount = $vatAmount ?? round($finalSubtotal - $finalNetAmount, 2);
-            $finalServiceCharge = $serviceCharge ?? round($finalNetAmount * 0.06, 2);
+            // Trust frontend's service_charge (Dine-In only) if provided, otherwise fallback to 6% of net
+            $finalServiceCharge = isset($input['service_charge']) ? $serviceCharge : round($finalNetAmount * 0.06, 2);
             $finalTotalAmount = $totalAmount ?? round($finalSubtotal + $finalServiceCharge, 2);
 
             // Update order with full tax/service charge breakdown
