@@ -1,0 +1,25 @@
+{
+    "name": "cafe-agapita/pos-inventory-system",
+    "description": "Cafe Agapita Point of Sale and Inventory Management System",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.0",
+        "ext-pdo": "*",
+        "ext-pdo_mysql": "*",
+        "ext-json": "*",
+        "ext-session": "*"
+    },
+    "require-dev": {},
+    "config": {
+        "optimize-autoloader": true,
+        "sort-packages": true
+    },
+    "autoload": {
+        "psr-4": {
+            "CafeAgapita\\": "includes/"
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

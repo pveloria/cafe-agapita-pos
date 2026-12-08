@@ -1,0 +1,44 @@
+#Cafe Agapita - URL Rewriting and Security Configuration
+#Routes API requests to PHP handlers and enforces security headers
+RewriteEngine On
+
+# Serve static files directly (HTML, CSS, JS, images, fonts)
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^ - [L]
+
+# Serve directories directly
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# API routing - pass to api/index.php (must be before page routing)
+RewriteRule ^api/(.*)$ api/index.php [QSA,L]
+RewriteRule ^new_cafe_agapita/api/(.*)$ api/index.php [QSA,L]
+
+# Security headers
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set X-Frame-Options "DENY"
+    Header set X-XSS-Protection "1; mode=block"
+    Header set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
+# PHP settings
+<IfModule mod_php.c>
+    php_value display_errors 0
+    php_value log_errors 1
+    php_value error_log /var/log/php_errors.log
+</IfModule>
+
+# Prevent access to sensitive files
+<FilesMatch "\.(env|sql|log|bak)$">
+    Order allow,deny
+    Deny from all
+</FilesMatch>
+
+<FilesMatch "^(config\.php|migrate_passwords\.php)">
+    Order allow,deny
+    Deny from all
+</FilesMatch>
+
+# Directory index
+DirectoryIndex login.html

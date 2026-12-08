@@ -1,0 +1,32 @@
+# Local configuration with real credentials - NEVER COMMIT
+config.php
+.env
+.env.local
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+cookies.txt
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Dependencies
+vendor/
+node_modules/
+
+# IDE files
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# AI/Claude files - DO NOT COMMIT
+CLAUDE.md
+.claude/
+graphify-out/
+
+# Build/cache
+.cache/
