@@ -1,0 +1,2831 @@
+<!doctype html>
+<!--
+  Admin Panel - Management dashboard for inventory, orders, reports
+  Provides full access to all system features for admin/manager users
+-->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cafe Agapita | Admin Panel</title>
+
+    <link rel="stylesheet" href="admin.css?v=20261208a">
+
+    <!-- BOXICONS -->
+    <link href="https://cdn.boxicons.com/3.0.8/fonts/basic/boxicons.min.css" rel="stylesheet">
+
+    <!-- CHART.JS -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- JSPDF LIBRARY PARA SA PDF EXPORT -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <!-- JSPDF AUTOTABLE (multi-page tables for Waste / Breakage PDF) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="api-client.js?v=20261207c"></script>
+    <script src="admin-api.js?v=20261208a"></script>
+</head>
+
+<body>
+
+    <!-- ROLE GUARD: blocks non-admin/manager sessions. Standalone script - do not remove. -->
+    <script>
+    (function () {
+        document.body.style.visibility = "hidden";
+        var settled = false;
+        function reveal() { if (!settled) { settled = true; document.body.style.visibility = "visible"; } }
+        function deny() {
+            document.body.innerHTML =
+                '<div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:Arial,sans-serif;background:#f5f2ee;color:#2d1c13;">'
+                + '<h1 style="font-size:22px;margin:0 0 8px;">Access Denied</h1>'
+                + '<p style="font-size:14px;color:#6d7870;margin:0 0 20px;">You don\'t have permission to access this page.</p>'
+                + '<button onclick="window.location.href=\'login.html\'" style="padding:10px 24px;border:none;border-radius:8px;background:#c93b2b;color:#fff;font-size:14px;cursor:pointer;">Back to Login</button>'
+                + '</div>';
+            reveal();
+        }
+        var timeout = setTimeout(function () { window.location.href = "login.html"; }, 8000);
+        fetch("./api/auth/me", { credentials: "include", headers: { "Accept": "application/json" } })
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+                clearTimeout(timeout);
+                var role = ((res && res.ok && res.data && res.data.role_name) || "").toLowerCase();
+                if (role === "admin" || role === "manager") { reveal(); } else { deny(); }
+            })
+            .catch(function () {
+                clearTimeout(timeout);
+                window.location.href = "login.html";
+            });
+    })();
+    </script>
+
+    <!-- MOBILE SIDEBAR OVERLAY -->
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <!-- MODAL: LOGIN STOCK ALERT (OUT OF STOCK & LOW STOCK) -->
+    <div class="delivery-modal-backdrop hidden" id="loginStockAlertModal" role="dialog" aria-modal="true" aria-labelledby="loginStockAlertTitle">
+        <div class="delivery-modal stock-alert-modal">
+            <div class="stock-alert-header">
+                <div class="stock-alert-title-wrap">
+                    <span class="stock-alert-icon-badge">
+                        <i class='bx bx-error'></i>
+                    </span>
+                    <div>
+                        <h3 id="loginStockAlertTitle">Stock Alert</h3>
+                        <p class="stock-alert-subtitle">Items that need to be restocked</p>
+                    </div>
+                </div>
+                <button type="button" class="stock-alert-close-x" id="closeLoginStockAlertX" aria-label="Close alert">
+                    <i class='bx bx-x'></i>
+                </button>
+            </div>
+            <div class="stock-alert-body" id="loginStockAlertBody">
+                <!-- Filled in by JS -->
+            </div>
+            <div class="stock-alert-footer">
+                <button type="button" class="stock-alert-link-btn" id="viewStockAlertsPageBtn">View Stock Alerts page</button>
+                <div class="modal-buttons stock-alert-actions">
+                    <button type="button" class="btn-submit" id="acknowledgeLoginStockAlertBtn">Got It</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+
+        <div class="brand">
+            <div class="brand-image">
+                <img src="assets/images/logo_expanded.png" alt="Cafe Agapita Logo" class="logo-expanded">
+                <img src="assets/images/logo_collapsed.png" alt="Cafe Agapita Icon" class="logo-collapsed">
+            </div>
+        </div>
+
+        <nav class="navigation" aria-label="Main navigation">
+
+            <!-- DASHBOARD -->
+            <a href="#dashboard" class="nav-link active" data-page="dashboard">
+                <i class="bx bx-dashboard-alt"></i>
+                <span>Dashboard</span>
+            </a>
+
+            <!-- INVENTORY DROPDOWN -->
+            <div class="nav-dropdown-group">
+
+                <button type="button"
+                        class="nav-link dropdown-main-link"
+                        data-dropdown="inventoryMenu"
+                        aria-expanded="false">
+
+                    <i class="bx bx-archive-alt"></i>
+                    <span>Inventory</span>
+                    <i class="bx bx-chevron-down nav-chevron"></i>
+
+                </button>
+
+                <div class="submenu" id="inventoryMenu">
+
+                    <a href="#kitchen" data-page="kitchen">Kitchen</a>
+                    <a href="#beverage" data-page="beverage">Beverage</a>
+                    <a href="#cake-pastry" data-page="cake-pastry">Cake & Pastry</a>
+
+                    <div class="submenu-divider"></div>
+
+                    <a href="#waste-log" data-page="waste-log">Waste Log</a>
+                    <a href="#staff-breakage-log" data-page="staff-breakage-log">Staff Breakage Log</a>
+
+                </div>
+            </div>
+
+            <!-- DELIVERY ORDERS -->
+            <a href="#delivery-management"
+               class="nav-link"
+               data-page="delivery-management">
+
+                <i class="bx bx-truck"></i>
+                <span>Delivery Orders</span>
+
+            </a>
+
+            <!-- MENU -->
+            <a href="#menu" class="nav-link" data-page="menu">
+                <i class="bx bx-food-menu"></i>
+                <span>Menu</span>
+            </a>
+
+            <!-- STOCK ALERTS -->
+            <a href="#stock-alerts" class="nav-link" data-page="stock-alerts">
+                <i class="bx bx-dock-bottom-alt"></i>
+                <span>Stock Alerts</span>
+            </a>
+
+            <!-- REPORTS DROPDOWN -->
+            <div class="nav-dropdown-group">
+
+                <button type="button"
+                        class="nav-link dropdown-main-link"
+                        data-dropdown="reportMenu"
+                        aria-expanded="false">
+
+                    <i class="bx bx-file-report"></i>
+                    <span>Reports</span>
+                    <i class="bx bx-chevron-down nav-chevron"></i>
+
+                </button>
+
+                <div class="submenu" id="reportMenu">
+
+                    <a href="#transaction-history" data-page="transaction-history">Transaction History</a>
+                    <a href="#cashier-duty" data-page="cashier-duty">Cashier Duty</a>
+                    <a href="#daily-inventory" data-page="daily-inventory">Daily Inventory</a>
+
+                </div>
+            </div>
+
+        </nav>
+
+        <!-- SIDEBAR BOTTOM -->
+        <div class="sidebar-bottom">
+
+            <a href="#settings" class="nav-link" data-page="settings">
+                <i class="bx bx-cog"></i>
+                <span>Settings</span>
+            </a>
+
+            <a href="#" class="nav-link" id="logoutLink">
+                <i class="bx bx-arrow-out-right-stroke-circle-half"></i>
+                <span>Logout</span>
+            </a>
+
+        </div>
+
+    </aside>
+
+    <button class="menu-toggle"
+        id="menuToggle"
+        type="button"
+        aria-label="Collapse sidebar"
+        aria-expanded="true">
+
+        <i class="bx bx-chevrons-left"></i>
+
+    </button>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content" id="mainContent">
+
+        <!-- TOPBAR -->
+        <header class="topbar">
+
+            <!-- AUTOMATIC DATE -->
+            <div class="page-heading">
+                <h1 id="pageTitle"></h1>
+            </div>
+
+            <!-- RIGHT ACTIONS -->
+            <div class="header-actions">
+
+                    <div class="notification-container" style="position: relative; display: inline-block;">
+                <button class="icon-button notification-button"
+                        type="button"
+                        id="notificationBtn"
+                        aria-label="Notifications">
+
+                    <i class="bx bx-bell"></i>
+                    <span class="notification-dot" id="notificationBadge">3</span>
+
+                </button>
+
+                <!-- Notification Dropdown Panel -->
+                <div class="notification-dropdown hidden" id="notificationDropdown">
+                    <div class="notification-header">
+                        <h4>Notifications</h4>
+                        <button type="button" class="mark-all-read-btn" id="markAllReadBtn">Mark all as read</button>
+                    </div>
+                    
+                    <div class="notification-list" id="notificationList">
+                        <!-- Dito kusang papasok ang mga stock alerts mula sa JS -->
+                    </div>
+                </div>
+            </div>
+
+                <!-- PROFILE -->
+                <div class="profile">
+
+                    <div class="avatar" id="topbarAvatar">
+                        <i class="bx bx-user" id="topbarProfileIcon"></i>
+                        <img id="topbarProfileImage" alt="Profile">
+                    </div>
+
+                    <div class="profile-info">
+                        <strong id="topbarProfileName">User</strong>
+                        <small id="topbarProfileRole">&nbsp;</small>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </header>
+
+        <!-- DASHBOARD PAGE -->
+        <section class="page-section dashboard-page" id="dashboardPage">
+
+            <!-- SUMMARY CARDS -->
+            <div class="dashboard-summary">
+
+                <!-- TODAY SALES -->
+                <div class="summary-card sales-card">
+
+                    <div class="summary-label red-text">Today sales</div>
+
+                    <h2>₱4,630.00</h2>
+
+                    <p class="positive-text">+12.5% vs yesterday</p>
+
+                    <div class="sales-comparison">
+
+                        <div>
+                            <small>Yesterday</small>
+                            <strong>₱12,450.00</strong>
+                        </div>
+
+                        <div>
+                            <small>This Month</small>
+                            <strong>₱154,430.00</strong>
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <!-- TRANSACTIONS -->
+                <div class="summary-card">
+
+                    <span class="summary-label">Transactions</span>
+
+                    <div class="summary-value">
+                        <i class="bx bx-receipt"></i>
+                        <h2>63</h2>
+                    </div>
+
+                    <p class="red-text">+8 since last hour</p>
+
+                </div>
+
+                <!-- CUSTOMERS -->
+                <div class="summary-card">
+
+                    <span class="summary-label">Total Customers</span>
+
+                    <div class="summary-value">
+                        <i class="bx bx-group"></i>
+                        <h2>59</h2>
+                    </div>
+
+                    <p class="red-text">Today's customers</p>
+
+                </div>
+
+                <!-- LOW STOCK -->
+                <div class="summary-card">
+
+                    <span class="summary-label">Low stock item</span>
+
+                    <div class="summary-value">
+                        <i class="bx bx-alert-triangle"></i>
+                        <h2 id="dashLowStockCount">14</h2>
+                    </div>
+
+                    <p class="red-text">Needs attention</p>
+
+                </div>
+
+            </div>
+
+            <!-- ANALYTICS -->
+            <div class="dashboard-analytics">
+
+                <!-- LEFT ANALYTICS -->
+                <div class="analytics-left">
+
+                    <!-- SALES BY DAY -->
+                    <div class="chart-section sales-chart-section">
+
+                        <div class="section-heading">
+                            <h3>Sales by day</h3>
+                            <small>Last 7 days</small>
+                        </div>
+
+                        <div class="chart-container sales-chart-container">
+                            <canvas id="salesChart"></canvas>
+                        </div>
+
+                    </div>
+
+                    <!-- ITEM USAGE -->
+                    <div class="chart-section usage-chart-section">
+
+                        <div class="section-heading">
+                            <h3>Today's Item Usage</h3>
+                            <small>Quantity Used</small>
+                        </div>
+
+                        <div class="chart-container usage-chart-container">
+                            <canvas id="usageChart"></canvas>
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <!-- RIGHT ANALYTICS -->
+                <div class="analytics-right">
+
+                    <h3 class="stock-heading">Stock Alerts</h3>
+
+                    <!-- STOCK DOUGHNUT CHART -->
+                    <div class="stock-chart-layout">
+
+                        <div class="stock-chart-container">
+
+                            <canvas id="stockChart"></canvas>
+
+                            <div class="stock-chart-center">
+                                <strong id="dashStockTotal">14</strong>
+                                <small>Total</small>
+                            </div>
+
+                        </div>
+
+                        <div class="stock-legend">
+
+                            <div class="legend-item">
+                                <span class="legend-dot out-stock"></span>
+                                <small>Out of Stock</small>
+                                <span id="dashOutLegend">5 (35.7%)</span>
+                            </div>
+
+                            <div class="legend-item">
+                                <span class="legend-dot low-stock"></span>
+                                <small>Low Stock</small>
+                                <span id="dashLowLegend">3 (21.4%)</span>
+                            </div>
+
+                            <div class="legend-item">
+                                <span class="legend-dot well-stocked"></span>
+                                <small>Well Stocked</small>
+                                <span id="dashWellLegend">6 (42.9%)</span>
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                    <!-- ITEMS NEEDING ATTENTION -->
+                    <div class="attention-section">
+
+                        <h4>Items Needing Attention</h4>
+
+                        <div id="dashAttentionList"></div>
+
+                        <button class="view-items-button"
+                                type="button"
+                                data-go-page="stock-alerts"> 
+
+                            View All Items
+                            <i class="bx bx-arrow-right"></i>
+
+                        </button>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+            <!-- RECENT TRANSACTIONS -->
+            <div class="transactions-section">
+
+                <div class="transactions-heading">
+                    <h3>Recent transactions</h3>
+
+                    <a href="#transaction-history" data-go-page="transaction-history">
+                        View All Transactions
+                        <i class="bx bx-right-arrow-alt"></i>
+                    </a>
+                </div>
+
+                <div class="transactions-table-wrapper">
+
+                    <table class="transactions-table">
+
+                        <thead>
+                            <tr>
+                                <th>Time</th>
+                                <th>Receipt No.</th>
+                                <th>Customer</th>
+                                <th>Items</th>
+                                <th>Total</th>
+                                <th>Payment Method</th>
+                                <th>Cashier</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            <tr>
+                                <td>11:02 AM</td>
+                                <td>RCPT-00121</td>
+                                <td>Dine-in Customer</td>
+                                <td>Twice Adobo, Rice, Iced Tea</td>
+                                <td>₱220.00</td>
+                                <td>Cash</td>
+                                <td>Makoy</td>
+                            </tr>
+
+                            <tr>
+                                <td>10:48 AM</td>
+                                <td>RCPT-00120</td>
+                                <td>Dine-in Customer</td>
+                                <td>Agapita Bun, Matcha</td>
+                                <td>₱185.00</td>
+                                <td>GCash</td>
+                                <td>Makoy</td>
+                            </tr>
+
+                            <tr>
+                                <td>10:35 AM</td>
+                                <td>RCPT-00119</td>
+                                <td>Walk-in Customer</td>
+                                <td>Carrot Cake, Iced Coffee</td>
+                                <td>₱165.00</td>
+                                <td>Cash</td>
+                                <td>Makoy</td>
+                            </tr>
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- KITCHEN -->
+        <section class="page-section hidden" id="kitchenPage">
+
+            <div class="inventory-container">
+
+                <!-- TOP CONTROLS -->
+                <div class="inventory-top-controls">
+
+                    <div class="inventory-summary-card">
+                        <span class="inventory-summary-label">Total Item</span>
+                        <div class="inventory-summary-value">
+                            <i class='bx bx-box'></i>
+                            <h2 id="totalItemCount">1</h2>
+                        </div>
+                    </div>
+
+                    <div class="inventory-top-actions">
+
+                        <div class="inventory-date-picker">
+                            <i class='bx bx-calendar'></i>
+                            <input type="date" id="inventoryDateDisplay">
+                        </div>
+
+                        <button type="button" class="add-item-btn" id="openAddItemModalBtn">
+                            <i class='bx bx-plus'></i>
+                            Add Item
+                        </button>
+
+                        <!-- DELETE CONFIRMATION MODAL -->
+                        <div class="modal-overlay" id="deleteItemModal">
+                            <div class="delete-confirm-card">
+                                <h3 class="delete-confirm-title" id="deleteItemModalTitle">Are you sure?</h3><p class="delete-modal-subtitle">You cannot undo this action.</p>
+                                <div class="delete-confirm-actions">
+                                    <button type="button" class="delete-btn-cancel" id="cancelDeleteItemBtn">Cancel</button>
+                                    <button type="button" class="delete-btn-ok" id="confirmDeleteItemBtn">Ok</button>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <!-- SEARCH AND FILTER -->
+                <div class="inventory-filter-bar">
+
+                    <div class="inventory-search-box">
+                        <input type="text" id="inventorySearch" placeholder="Search">
+                        <i class='bx bx-search'></i>
+                    </div>
+
+                    <div class="category-pills">
+
+                        <button type="button" class="pill-btn active" data-category="All">
+                            All
+                        </button>
+
+                        <button type="button" class="pill-btn" data-category="Burgers & Sandwiches">
+                            Burgers & Sandwiches
+                        </button>
+
+                        <button type="button" class="pill-btn" data-category="Rice Meals">
+                            Rice Meals
+                        </button>
+
+                        <button type="button" class="pill-btn" data-category="Pasta">
+                            Pasta
+                        </button>
+
+                        <button type="button" class="pill-btn" data-category="Appetizers">
+                            Appetizers
+                        </button>
+
+                        <button type="button" class="pill-btn" data-category="Soup & Salad">
+                            Soup & Salad
+                        </button>
+
+                    </div>
+
+                </div>
+
+                <!-- INVENTORY TABLE -->
+                <div class="inventory-table-wrapper">
+
+                    <table class="inventory-table">
+
+                        <thead>
+                            <tr>
+                                <th>ITEM LIST</th>
+                                <th>UOM</th>
+                                <th>BEGINNING INV</th>
+                                <th>TRANSFER IN</th>
+                                <th>TRANSFER OUT</th>
+                                <th>REJECTS</th>
+                                <th>MIN STOCK</th>
+                                <th>ENDING INV</th>
+                                <th>DIFFERENCE</th>
+                                <th>ACTIONS</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="inventoryTableBody"></tbody>
+
+                    </table>
+
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- ADD / EDIT ITEM MODAL -->
+        <div class="modal-overlay" id="addItemModal">
+
+            <div class="modal-card">
+
+                <h3 class="modal-title" id="modalTitle">Add Item</h3>
+
+                <form id="addItemForm">
+
+                    <div class="form-group">
+                        <label for="itemName">Item Name</label>
+                        <input type="text" id="itemName" placeholder="e.g. Twice Adobo" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="itemCategory">Category</label>
+                        <select id="itemCategory" required>
+                            <option value="Burgers & Sandwiches">Burgers & Sandwiches</option>
+                            <option value="Rice Meals">Rice Meals</option>
+                            <option value="Pasta">Pasta</option>
+                            <option value="Appetizers">Appetizers</option>
+                            <option value="Soup & Salad">Soup & Salad</option>
+                        </select>
+                    </div>
+
+                    <div class="form-row">
+
+                        <div class="form-group">
+                            <label for="beginningInv">Beginning Inv</label>
+                            <input type="number" id="beginningInv" min="0" value="0" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="minStockLevel">Minimum Stock Level</label>
+                            <input type="number" id="minStockLevel" min="0" value="0" required>
+                        </div>
+
+                    </div>
+
+                    <div class="form-row">
+
+                        <div class="form-group">
+                            <label for="umoSelect">UOM</label>
+                            <select id="umoSelect">
+                                <option value="serving">serving</option>
+                                <option value="pcs">pcs</option>
+                                <option value="kg">kg</option>
+                                <option value="g">g</option>
+                                <option value="ml">ml</option>
+                                <option value="bottle">bottle</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="itemDate">Date</label>
+                            <input type="date" id="itemDate" required>
+                        </div>
+
+                    </div>
+
+                    <div class="modal-actions">
+
+                        <button type="button" class="modal-cancel-btn" id="closeModalBtn">
+                            Cancel
+                        </button>
+
+                        <button type="submit" class="modal-submit-btn" id="submitItemBtn">
+                            Add
+                        </button>
+
+                    </div>
+
+                </form>
+
+            </div>
+
+        </div>
+
+        <!-- BEVERAGE -->
+        <section class="page-section hidden" id="beveragePage">
+
+            <div class="inventory-container">
+
+                <!-- TOP CONTROLS -->
+                <div class="inventory-top-controls">
+
+                    <div class="inventory-summary-card">
+                        <span class="inventory-summary-label">Total Item</span>
+
+                        <div class="inventory-summary-value">
+                            <i class='bx bx-box'></i>
+                            <h2 id="beverageTotalItemCount">0</h2>
+                        </div>
+                    </div>
+
+                    <div class="inventory-top-actions">
+
+                        <div class="inventory-date-picker">
+                            <i class='bx bx-calendar'></i>
+                            <input type="date" id="beverageDateDisplay">
+                        </div>
+
+                        <button type="button" class="add-item-btn" id="openAddBeverageModalBtn">
+                            <i class='bx bx-plus'></i>
+                            Add Item
+                        </button>
+
+                        <!-- BEVERAGE DELETE CONFIRMATION MODAL -->
+                        <div class="modal-overlay" id="deleteBeverageModal">
+                            <div class="delete-confirm-card">
+                                <h3 class="delete-confirm-title" id="deleteBeverageModalTitle">Are you sure?</h3><p class="delete-modal-subtitle">You cannot undo this action.</p>
+                                <div class="delete-confirm-actions">
+                                    <button type="button" class="delete-btn-cancel" id="cancelDeleteBeverageBtn">Cancel</button>
+                                    <button type="button" class="delete-btn-ok" id="confirmDeleteBeverageBtn">Ok</button>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <!-- SEARCH AND FILTER -->
+                <div class="inventory-filter-bar">
+
+                    <div class="inventory-search-box">
+                        <input type="text" id="beverageSearch" placeholder="Search">
+                        <i class='bx bx-search'></i>
+                    </div>
+
+                    <div class="category-pills">
+
+                        <button type="button" class="pill-btn active" data-category="All">
+                            All
+                        </button>
+
+                        <button type="button" class="pill-btn" data-category="Coffee Based">
+                            Coffee Based
+                        </button>
+
+                        <button type="button" class="pill-btn" data-category="Non-Coffee Based">
+                            Non-Coffee Based
+                        </button>
+
+                        <button type="button" class="pill-btn" data-category="Others">
+                            Others
+                        </button>
+
+                    </div>
+
+                </div>
+
+                <!-- INVENTORY TABLE -->
+                <div class="inventory-table-wrapper">
+
+                    <table class="inventory-table">
+
+                        <thead>
+                            <tr>
+                                <th>ITEM LIST</th>
+                                <th>UOM</th>
+                                <th>BEGINNING INV</th>
+                                <th>TRANSFER IN</th>
+                                <th>TRANSFER OUT</th>
+                                <th>REJECTS</th>
+                                <th>MIN STOCK</th>
+                                <th>ENDING INV</th>
+                                <th>DIFFERENCE</th>
+                                <th>ACTIONS</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="beverageTableBody"></tbody>
+
+                    </table>
+
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- BEVERAGE ADD / EDIT MODAL -->
+        <div class="modal-overlay" id="addBeverageModal">
+
+            <div class="modal-card">
+
+                <h3 class="modal-title" id="beverageModalTitle">
+                    Add Item
+                </h3>
+
+                <form id="addBeverageForm">
+
+                    <div class="form-group">
+                        <label for="beverageItemName">Item Name</label>
+                        <input type="text" id="beverageItemName" placeholder="e.g. Soda">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="beverageItemCategory">Category</label>
+                        <select id="beverageItemCategory" required>
+                            <option value="Coffee Based">Coffee Based</option>
+                            <option value="Non-Coffee Based">Non-Coffee Based</option>
+                            <option value="Others">Others</option>
+                        </select>
+                    </div>
+
+                    <div class="form-row">
+
+                        <div class="form-group">
+                            <label for="beverageBeginningInv">Beginning Inv</label>
+                            <input type="number" id="beverageBeginningInv" min="0" value="0" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="beverageMinStockLevel">Minimum Stock Level</label>
+                            <input type="number" id="beverageMinStockLevel" min="0" value="0" required>
+                        </div>
+
+                    </div>
+
+                    <div class="form-row">
+
+                        <div class="form-group">
+                            <label for="beverageUmoSelect">UOM</label>
+                            <select id="beverageUmoSelect">
+                                <option value="serving">serving</option>
+                                <option value="pcs">pcs</option>
+                                <option value="kg">kg</option>
+                                <option value="g">g</option>
+                                <option value="ml">ml</option>
+                                <option value="bottle">bottle</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="beverageItemDate">Date</label>
+                            <input type="date" id="beverageItemDate" required>
+                        </div>
+
+                    </div>
+
+                    <div class="modal-actions">
+
+                        <button type="button" class="modal-cancel-btn" id="closeAddBeverageModalBtn">
+                            Cancel
+                        </button>
+
+                        <button type="submit" class="modal-submit-btn" id="submitBeverageItemBtn">
+                            Add
+                        </button>
+
+                    </div>
+
+                </form>
+
+            </div>
+
+        </div>
+
+        <!-- CAKE & PASTRY -->
+        <section class="page-section hidden" id="cakePastryPage">
+
+            <div class="inventory-container">
+
+                <!-- TOP CONTROLS -->
+                <div class="inventory-top-controls">
+
+                    <div class="inventory-summary-card">
+                        <span class="inventory-summary-label">Total Item</span>
+
+                        <div class="inventory-summary-value">
+                            <i class='bx bx-box'></i>
+                            <h2 id="cakeTotalItemCount">0</h2>
+                        </div>
+                    </div>
+
+                    <div class="inventory-top-actions">
+
+                        <div class="inventory-date-picker">
+                            <i class='bx bx-calendar'></i>
+                            <input type="date" id="cakeDateDisplay">
+                        </div>
+
+                        <button type="button" class="add-item-btn" id="openAddCakeModalBtn">
+                            <i class='bx bx-plus'></i>
+                            Add Item
+                        </button>
+
+                        <!-- CAKE & PASTRY DELETE CONFIRMATION MODAL -->
+                        <div class="modal-overlay" id="deleteCakeModal">
+                            <div class="delete-confirm-card">
+                                <h3 class="delete-confirm-title" id="deleteCakeModalTitle">Are you sure?</h3><p class="delete-modal-subtitle">You cannot undo this action.</p>
+                                <div class="delete-confirm-actions">
+                                    <button type="button" class="delete-btn-cancel" id="cancelDeleteCakeBtn">Cancel</button>
+                                    <button type="button" class="delete-btn-ok" id="confirmDeleteCakeBtn">Ok</button>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <!-- SEARCH AND FILTER -->
+                <div class="inventory-filter-bar">
+
+                    <div class="inventory-search-box">
+                        <input type="text" id="cakeSearch" placeholder="Search">
+                        <i class='bx bx-search'></i>
+                    </div>
+
+                    <div class="category-pills">
+
+                        <button type="button" class="pill-btn active" data-category="All">
+                            All
+                        </button>
+
+                        <button type="button" class="pill-btn" data-category="Cakes">
+                            Cakes
+                        </button>
+
+                        <button type="button" class="pill-btn" data-category="Pastries">
+                            Pastries
+                        </button>
+
+                        <button type="button" class="pill-btn" data-category="Breads">
+                            Breads
+                        </button>
+
+                    </div>
+
+                </div>
+
+                <!-- INVENTORY TABLE -->
+                <div class="inventory-table-wrapper">
+
+                    <table class="inventory-table">
+
+                        <thead>
+                            <tr>
+                                <th>ITEM LIST</th>
+                                <th>UOM</th>
+                                <th>BEGINNING INV</th>
+                                <th>TRANSFER IN</th>
+                                <th>TRANSFER OUT</th>
+                                <th>REJECTS</th>
+                                <th>MIN STOCK</th>
+                                <th>ENDING INV</th>
+                                <th>DIFFERENCE</th>
+                                <th>ACTIONS</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="cakeTableBody"></tbody>
+
+                    </table>
+
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- CAKE & PASTRY ADD / EDIT MODAL -->
+        <div class="modal-overlay" id="addCakeModal">
+
+            <div class="modal-card">
+
+                <h3 class="modal-title" id="cakeModalTitle">
+                    Add Item
+                </h3>
+
+                <form id="addCakeForm">
+
+                    <div class="form-group">
+                        <label for="cakeItemName">Item Name</label>
+                        <input type="text" id="cakeItemName" placeholder="Haven & Earth" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="cakeItemCategory">Category</label>
+                        <select id="cakeItemCategory" required>
+                            <option value="Cakes">Cakes</option>
+                            <option value="Pastries">Pastries</option>
+                            <option value="Breads">Breads</option>
+                        </select>
+                    </div>
+
+                    <div class="form-row">
+
+                        <div class="form-group">
+                            <label for="cakeBeginningInv">Beginning Inv</label>
+                            <input type="number" id="cakeBeginningInv" min="0" value="0" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="cakeMinStockLevel">Minimum Stock Level</label>
+                            <input type="number" id="cakeMinStockLevel" min="0" value="0" required>
+                        </div>
+
+                    </div>
+
+                    <div class="form-row">
+
+                        <div class="form-group">
+                            <label for="cakeUmoSelect">UOM</label>
+                            <select id="cakeUmoSelect">
+                                <option value="pcs">pcs</option>
+                                <option value="serving">serving</option>
+                                <option value="kg">kg</option>
+                                <option value="g">g</option>
+                                <option value="ml">ml</option>
+                                <option value="bottle">bottle</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="cakeItemDate">Date</label>
+                            <input type="date" id="cakeItemDate" required>
+                        </div>
+
+                    </div>
+
+                    <div class="modal-actions">
+
+                        <button type="button" class="modal-cancel-btn" id="closeAddCakeModalBtn">
+                            Cancel
+                        </button>
+
+                        <button type="submit" class="modal-submit-btn" id="submitCakeItemBtn">
+                            Add
+                        </button>
+
+                    </div>
+
+                </form>
+
+            </div>
+
+        </div>
+
+        <!-- WASTE LOG MODULE -->
+        <section class="page-section hidden" id="wasteLogPage">
+            <div class="waste-container">
+                
+                <!-- SECTION 1: DEFAULT TOP BAR -->
+                <div id="wasteDefaultTopSection">
+                    <div class="waste-header-row">
+                        <div class="waste-summary-cards">
+                            <div class="waste-card">
+                                <div class="waste-card-title">Total Waste Today</div>
+                                <div class="waste-card-main">
+                                    <i class='bx bx-trash'></i> <span id="totalWasteToday">0</span>
+                                </div>
+                                <div class="waste-card-sub">
+                                    <span>Yesterday: <strong id="wasteYesterday">0</strong></span>
+                                    <span>This Month: <strong id="wasteThisMonth">0</strong></span>
+                                </div>
+                            </div>
+                            <div class="waste-card cost-card">
+                                <div class="waste-card-title">Total Waste Cost</div>
+                                <div class="waste-card-main">
+                                    <i class='bx bx-wallet'></i> <span id="totalWasteCost">₱0</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="waste-action-buttons">
+                            <button class="btn-secondary" id="openWasteHistoryModalBtn">
+                                <i class='bx bx-calendar'></i> Waste History
+                            </button>
+                            <button class="btn-primary" id="openAddWasteModalBtn">
+                                <i class='bx bx-plus'></i> Add Waste
+                            </button>
+                        </div>
+
+                        <!-- MODAL: Delete Waste Confirmation -->
+                        <div class="waste-modal-backdrop hidden" id="deleteWasteModal">
+                            <div class="waste-modal waste-delete-modal">
+                                <h3 class="waste-delete-title" id="deleteWasteModalTitle">Are you sure?</h3><p class="delete-modal-subtitle">You cannot undo this action.</p>
+                                <div class="modal-buttons waste-delete-actions">
+                                    <button type="button" class="btn-cancel" id="cancelDeleteWasteBtn">Cancel</button>
+                                    <button type="button" class="btn-submit" id="confirmDeleteWasteBtn">Ok</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Search and Category Filters -->
+                    <div class="waste-filter-row">
+                        <div class="waste-search-box">
+                            <input type="text" id="wasteSearchInput" placeholder="Search...">
+                            <i class='bx bx-search search-icon-bx'></i>
+                        </div>
+                        <div class="waste-category-filters" id="wasteCategoryFilters">
+                            <button class="filter-tab active" data-category="All">All</button>
+                            <button class="filter-tab" data-category="Kitchen">Kitchen</button>
+                            <button class="filter-tab" data-category="Beverage">Beverage</button>
+                            <button class="filter-tab" data-category="Cake & Pastry">Cake & Pastry</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SECTION 2: HISTORY VIEW TOP BAR -->
+                <div id="wasteHistoryTopSection" class="hidden">
+                    <div class="waste-history-header-row">
+                        <div class="history-left-group">
+                            <button class="btn-outline" id="backToDefaultWasteBtn"><i class='bx bx-chevron-left'></i> Back</button>
+                            <div class="history-date-badge" id="historyViewTitleBadge">October 11, 2026</div>
+                        </div>
+                        <div class="view-right-actions">
+                            <button class="btn-green-action" id="exportWasteBtn"><i class='bx bx-arrow-out-up-square-half'></i> Export</button>
+                            <button class="btn-green-action" id="printWasteBtn"><i class='bx bx-printer'></i> Print Waste List</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Main Data Table Container -->
+                <div class="waste-table-container">
+                    <table class="waste-table">
+                        <thead>
+                            <tr>
+                                <th>DATE</th>
+                                <th>ITEM NAME</th>
+                                <th>CATEGORY</th>
+                                <th>QTY</th>
+                                <th>WASTE REASON</th>
+                                <th>UNIT COST</th>
+                                <th>RECORDED BY</th>
+                                <th>ACTIONS</th>
+                            </tr>
+                        </thead>
+                        <tbody id="wasteTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- MODAL: Add / Edit Waste -->
+            <div class="waste-modal-backdrop hidden" id="addWasteModal">
+                <div class="waste-modal">
+                    <h3 id="addWasteModalTitle">Add Waste</h3>
+                    <form id="addWasteForm">
+                        <input type="hidden" id="editWasteId">
+                        <div class="form-group">
+                            <label>Item Name</label>
+                            <select id="wasteItemName" required>
+                                <option value="">Select Item</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Waste Reason</label>
+                            <input type="text" id="wasteReason" list="wasteReasonList" placeholder="e.g. Expired" required>
+                            <datalist id="wasteReasonList">
+                                <option value="Expired">
+                                <option value="Spoiled">
+                                <option value="Spilled">
+                                <option value="Damaged">
+                                <option value="Over-prepped">
+                            </datalist>
+                        </div>
+                        <div class="form-row-2">
+                            <div class="form-group">
+                                <label>Type</label>
+                                <select id="wasteCategory">
+                                    <option value="Kitchen">Kitchen</option>
+                                    <option value="Beverage">Beverage</option>
+                                    <option value="Cake & Pastry">Cake & Pastry</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Quantity</label>
+                                <input type="number" id="wasteQty" min="1" value="1" required>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>Unit Cost</label>
+                            <input type="number" id="wasteUnitCost" min="0" step="0.01" value="0" placeholder="0.00">
+                        </div>
+                        <div class="modal-buttons">
+                            <button type="button" class="btn-cancel" id="closeAddWasteModal">Cancel</button>
+                            <button type="submit" class="btn-submit">Save</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- MODAL: Waste History Pop-up Selector -->
+            <div class="waste-modal-backdrop hidden" id="wasteHistoryModal">
+                <div class="waste-modal">
+                    <h3>Waste History</h3>
+                    <div class="form-group">
+                        <label>History View Type</label>
+                        <select id="historyTypeSelect">
+                            <option value="daily">Daily Waste History</option>
+                            <option value="monthly">Monthly Waste History</option>
+                            <option value="yearly">Yearly Waste History</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group" id="filterGroupDate">
+                        <label>Date</label>
+                        <input type="date" id="filterDateInput">
+                    </div>
+
+                    <div class="form-group hidden" id="filterGroupMonth">
+                        <label>Month</label>
+                        <select id="filterMonthSelect">
+                            <option value="0">January</option>
+                            <option value="1">February</option>
+                            <option value="2">March</option>
+                            <option value="3">April</option>
+                            <option value="4">May</option>
+                            <option value="5">June</option>
+                            <option value="6">July</option>
+                            <option value="7">August</option>
+                            <option value="8">September</option>
+                            <option value="9">October</option>
+                            <option value="10">November</option>
+                            <option value="11">December</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group hidden" id="filterGroupYear">
+                        <label>Year</label>
+                        <select id="filterYearSelect">
+                            <option value="2026">2026</option>
+                            <option value="2025">2025</option>
+                            <option value="2024">2024</option>
+                        </select>
+                    </div>
+
+                    <div class="modal-buttons">
+                        <button type="button" class="btn-cancel" id="closeWasteHistoryModal">Cancel</button>
+                        <button type="button" class="btn-submit" id="applyWasteHistoryBtn">Next</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MODAL: Waste Export Format Selector -->
+            <div class="waste-modal-backdrop hidden" id="wasteExportChoiceModal">
+                <div class="waste-modal waste-export-modal">
+                    <h3>Export Report</h3>
+                    <p class="waste-modal-desc">Choose which format you want to download:</p>
+                    
+                    <div class="waste-export-actions">
+                        <button type="button" class="btn-secondary" id="wasteExportPdfChoiceBtn">
+                            <i class='bx bxs-file-pdf'></i> PDF
+                        </button>
+                        <button type="button" class="btn-submit" id="wasteExportCsvChoiceBtn">
+                            <i class='bx bxs-file-doc'></i> CSV
+                        </button>
+                    </div>
+                    
+                    <div class="waste-export-cancel">
+                        <button type="button" class="btn-cancel" id="closeWasteExportChoiceModal">Cancel</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Three-dot Actions Dropdown Menu -->
+            <div class="waste-dropdown-menu hidden" id="wasteDropdownMenu">
+                <button class="dropdown-item edit-action"><i class='bx bx-edit-alt edit-icon'></i> Edit</button>
+                <button class="dropdown-item delete-action"><i class='bx bx-trash delete-icon'></i> Delete</button>
+            </div>
+
+            <!-- PRINT AREA CONTAINER -->
+            <div id="wastePrintArea" class="print-container hidden">
+                <div class="print-header-banner">
+                    <img src="assets/images/logo_expanded.png" alt="Cafe Agapita Logo" class="print-logo">
+                </div>
+
+                <div class="print-body-content">
+                    <div class="print-report-title">WASTE LOG REPORT</div>
+                    <div class="print-report-sub">Cafe Agapita, Acienda</div>
+                    <div class="print-report-date" id="printReportDateSubtitle">All Waste Records Summary</div>
+
+                    <div class="print-table-wrapper">
+                        <table class="print-table">
+                            <colgroup>
+                                <col style="width: 12%;">
+                                <col style="width: 23%;">
+                                <col style="width: 13%;">
+                                <col style="width: 7%;">
+                                <col style="width: 17%;">
+                                <col style="width: 12%;">
+                                <col style="width: 16%;">
+                            </colgroup>
+                            <thead>
+                                <tr>
+                                    <th>DATE</th>
+                                    <th>ITEM NAME</th>
+                                    <th>CATEGORY</th>
+                                    <th>QTY</th>
+                                    <th>WASTE REASON</th>
+                                    <th>UNIT COST</th>
+                                    <th>RECORDED BY</th>
+                                </tr>
+                            </thead>
+                            <tbody id="printTableBody"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="print-footer-info">
+                        <div class="print-date-issued" id="printDateIssued">DATE :</div>
+                        <div class="print-signature-row">
+                            <div class="signature-box">
+                                <div class="sig-line"></div>
+                                <div class="sig-label">Supervisor</div>
+                            </div>
+                            <div class="signature-box">
+                                <div class="sig-line"></div>
+                                <div class="sig-label">Main Cafe Agapita</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="print-footer-banner"></div>
+            </div>
+        </section>
+
+        <!-- STAFF BREAKAGE LOG MODULE -->
+        <section class="page-section hidden" id="staffBreakageLogPage">
+            <div class="breakage-container">
+                
+                <!-- SECTION 1: DEFAULT TOP BAR -->
+                <div id="breakageDefaultTopSection">
+                    <div class="breakage-header-row">
+                        <div class="breakage-search-box">
+                            <input type="text" id="breakageSearchInput" placeholder="Search...">
+                            <i class='bx bx-search search-icon-bx'></i>
+                        </div>
+
+                        <div class="breakage-action-buttons">
+                            <button class="btn-secondary" id="openBreakageHistoryModalBtn">
+                                <i class='bx bx-calendar'></i> Breakage History
+                            </button>
+                            <button class="btn-primary" id="openAddBreakageModalBtn">
+                                <i class='bx bx-plus'></i> Add Breakage
+                            </button>
+                        </div>
+
+                        <!-- STAFF BREAKAGE DELETE MODAL -->
+                        <div class="modal-backdrop hidden" id="deleteBreakageModal">
+                            <div class="modal-card delete-modal-card">
+                                <h3 id="deleteBreakageModalTitle">Are you sure?</h3>
+                                <p class="delete-modal-subtitle">You cannot undo this action.</p>
+                                <div class="modal-actions">
+                                    <button type="button" class="btn-secondary" id="cancelDeleteBreakageBtn">Cancel</button>
+                                    <button type="button" class="btn-primary" id="confirmDeleteBreakageBtn">Ok</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SECTION 2: HISTORY VIEW TOP BAR -->
+                <div id="breakageHistoryTopSection" class="hidden">
+                    <div class="breakage-history-header-row">
+                        <div class="history-left-group">
+                            <button class="btn-outline" id="backToDefaultBreakageBtn"><i class='bx bx-chevron-left'></i> Back</button>
+                            <div class="history-date-badge" id="breakageHistoryTitleBadge">October 21, 2026</div>
+                        </div>
+                        <div class="view-right-actions">
+                            <button class="btn-green-action" id="exportBreakageBtn"><i class='bx bx-arrow-out-up-square-half'></i> Export</button>
+                            <button class="btn-green-action" id="printBreakageBtn"><i class='bx bx-printer'></i> Print List</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Main Data Table Container -->
+                <div class="breakage-table-container">
+                    <table class="breakage-table">
+                        <thead>
+                            <tr>
+                                <th>DATE</th>
+                                <th>ITEM NAME</th>
+                                <th>STAFF NAME</th>
+                                <th>QTY</th>
+                                <th>ASSIGNED</th>
+                                <th>RECORDED BY</th>
+                                <th>ACTIONS</th>
+                            </tr>
+                        </thead>
+                        <tbody id="breakageTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- MODAL: Add / Edit Staff Breakage -->
+            <div class="breakage-modal-backdrop hidden" id="addBreakageModal">
+                <div class="breakage-modal">
+                    <h3 id="addBreakageModalTitle">Add Staff Breakage</h3>
+                    <form id="addBreakageForm">
+                        <input type="hidden" id="editBreakageId">
+
+                        <div class="form-group">
+                            <label>Item Name</label>
+                            <input type="text" id="breakageItemName" placeholder="e.g. Drinking Glass" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Staff Name</label>
+                            <select id="breakageStaffName" required>
+                                <option value="">Select Staff</option>
+                            </select>
+                        </div>
+
+                        <div class="form-row-2">
+                            <div class="form-group">
+                                <label>Assigned</label>
+                                <select id="breakageAssigned" required>
+                                    <option value="Barista">Barista</option>
+                                    <option value="Kitchen Staff">Kitchen Staff</option>
+                                    <option value="Server">Server</option>
+                                    <option value="Cashier">Cashier</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Quantity</label>
+                                <input type="number" id="breakageQty" min="1" value="1" required>
+                            </div>
+                        </div>
+
+                        <div class="form-row-2">
+                            <div class="form-group">
+                                <label>Unit Cost</label>
+                                <input type="number" id="breakageUnitCost" min="0" step="0.01" value="0" placeholder="0.00">
+                            </div>
+                        </div>
+
+                        <div class="modal-buttons">
+                            <button type="button" class="btn-cancel" id="closeAddBreakageModal">Cancel</button>
+                            <button type="submit" class="btn-submit">Save</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- MODAL: Breakage History Selector -->
+            <div class="breakage-modal-backdrop hidden" id="breakageHistoryModal">
+                <div class="breakage-modal">
+                    <h3>Breakage History</h3>
+                    <div class="form-group">
+                        <label>History View Type</label>
+                        <select id="breakageHistoryTypeSelect">
+                            <option value="daily">Daily History</option>
+                            <option value="monthly">Monthly History</option>
+                            <option value="yearly">Yearly History</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group" id="breakageFilterGroupDate">
+                        <label>Date</label>
+                        <input type="date" id="breakageFilterDateInput">
+                    </div>
+
+                    <div class="form-group hidden" id="breakageFilterGroupMonth">
+                        <label>Month</label>
+                        <select id="breakageFilterMonthSelect">
+                            <option value="0">January</option>
+                            <option value="1">February</option>
+                            <option value="2">March</option>
+                            <option value="3">April</option>
+                            <option value="4">May</option>
+                            <option value="5">June</option>
+                            <option value="6">July</option>
+                            <option value="7">August</option>
+                            <option value="8">September</option>
+                            <option value="9">October</option>
+                            <option value="10">November</option>
+                            <option value="11">December</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group hidden" id="breakageFilterGroupYear">
+                        <label>Year</label>
+                        <select id="breakageFilterYearSelect">
+                            <option value="2026">2026</option>
+                            <option value="2025">2025</option>
+                            <option value="2024">2024</option>
+                        </select>
+                    </div>
+
+                    <div class="modal-buttons">
+                        <button type="button" class="btn-cancel" id="closeBreakageHistoryModal">Cancel</button>
+                        <button type="button" class="btn-submit" id="applyBreakageHistoryBtn">Next</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MODAL: Export Format Selector -->
+            <div class="breakage-modal-backdrop hidden" id="exportChoiceModal">
+                <div class="breakage-modal" style="max-width: 360px; text-align: center;">
+                    <h3 style="margin-bottom: 10px;">Export Report</h3>
+                    <p style="font-size: 13px; color: #556b60; margin-bottom: 20px;">Choose which format you want to download:</p>
+                    
+                    <div style="display: flex; gap: 12px; justify-content: center;">
+                        <button type="button" class="btn-secondary" id="exportPdfChoiceBtn" style="flex: 1; justify-content: center;">
+                            <i class='bx bxs-file-pdf'></i> PDF
+                        </button>
+                        <button type="button" class="btn-primary" id="exportCsvChoiceBtn" style="flex: 1; justify-content: center;">
+                            <i class='bx bxs-file-doc'></i> CSV
+                        </button>
+                    </div>
+                    
+                    <div style="margin-top: 15px;">
+                        <button type="button" class="btn-cancel" id="closeExportChoiceModal" style="width: 100%;">Cancel</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Three-dot Actions Dropdown Menu -->
+            <div class="waste-dropdown-menu hidden" id="breakageDropdownMenu">
+                <button class="dropdown-item delete-action"><i class='bx bx-trash delete-icon'></i> Delete</button>
+            </div>
+
+            <!-- PRINT AREA CONTAINER -->
+            <div id="breakagePrintArea" class="print-container hidden">
+                <div class="print-header-banner">
+                    <img src="assets/images/logo_expanded.png" alt="Cafe Agapita Logo" class="print-logo">
+                </div>
+
+                <div class="print-body-content">
+                    <div class="print-report-title">STAFF BREAKAGE LOG REPORT</div>
+                    <div class="print-report-sub">Cafe Agapita, Acienda</div>
+                    <div class="print-report-date" id="printBreakageReportDateSubtitle">All Breakage Records Summary</div>
+
+                    <div class="print-table-wrapper">
+                        <table class="print-table">
+                            <colgroup>
+                                <col style="width: 15%;">
+                                <col style="width: 25%;">
+                                <col style="width: 20%;">
+                                <col style="width: 10%;">
+                                <col style="width: 15%;">
+                                <col style="width: 15%;">
+                            </colgroup>
+                            <thead>
+                                <tr>
+                                    <th>DATE</th>
+                                    <th>ITEM NAME</th>
+                                    <th>STAFF NAME</th>
+                                    <th>QTY</th>
+                                    <th>ASSIGNED</th>
+                                    <th>RECORDED BY</th>
+                                </tr>
+                            </thead>
+                            <tbody id="printBreakageTableBody"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="print-footer-info">
+                        <div class="print-date-issued" id="printBreakageDateIssued">DATE :</div>
+                        <div class="print-signature-row">
+                            <div class="signature-box">
+                                <div class="sig-line"></div>
+                                <div class="sig-label">Supervisor</div>
+                            </div>
+                            <div class="signature-box">
+                                <div class="sig-line"></div>
+                                <div class="sig-label">Main Cafe Agapita</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="print-footer-banner"></div>
+            </div>
+        </section>
+
+        <!-- DELIVERY ORDERS -->
+        <section class="page-section hidden" id="deliveryManagementPage">
+            <div class="delivery-container">
+                
+                <!-- TOP SECTION: SUMMARY CARDS & ACTIONS -->
+                <div class="delivery-summary-row">
+                    <div class="delivery-summary-cards">
+                        <div class="summary-card-header">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: #3b82f6;"><line x1="21" y1="10" x2="7" y2="10"></line><line x1="21" y1="6" x2="3" y2="6"></line><line x1="21" y1="14" x2="3" y2="14"></line><line x1="21" y1="18" x2="7" y2="18"></line></svg>
+                            <span>Suggested summary cards</span>
+                        </div>
+                        <div class="summary-metrics-wrapper">
+                            <div class="delivery-summary-item">
+                                <span class="delivery-summary-label">Confirmed Deliveries</span>
+                                <span class="delivery-summary-val" id="countConfirmed" style="color: #2e7d4e;">0</span>
+                            </div>
+                            <div class="delivery-summary-item">
+                                <span class="delivery-summary-label">Not Delivered</span>
+                                <span class="delivery-summary-val" id="countNotDelivered" style="color: #d32f2f;">0</span>
+                            </div>
+                            <div class="delivery-summary-item">
+                                <span class="delivery-summary-label">New Menu</span>
+                                <span class="delivery-summary-val" id="countNewMenu" style="color: #f59e0b;">0</span>
+                            </div>
+                            <div class="delivery-summary-item">
+                                <span class="delivery-summary-label">Partial Delivery</span>
+                                <span class="delivery-summary-val" id="countPartial" style="color: #f97316;">0</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="delivery-top-actions">
+                        <button class="btn-secondary" id="openDeliveryHistoryBtn">
+                            <i class='bx bx-calendar'></i> Delivery History
+                        </button>
+                        <button class="btn-primary" id="openAddDeliveryModalBtn">
+                            <i class='bx bx-plus'></i> Add
+                        </button>
+                    </div>
+                </div>
+
+                <!-- SEARCH & FILTER BAR -->
+                <div class="delivery-filter-row">
+                    <div class="delivery-filter-left-group">
+                        <div class="delivery-date-picker">
+                            <i class='bx bx-calendar'></i>
+                            <input type="date" id="deliveryDateFilter">
+                        </div>
+                        <div class="delivery-search-box">
+                            <input type="text" id="deliverySearchInput" placeholder="Search">
+                            <i class='bx bx-search search-icon-bx'></i>
+                        </div>
+                    </div>
+
+                    <div class="delivery-filter-right">
+                        <select class="delivery-status-select" id="deliveryStatusFilter">
+                            <option value="All">All Status</option>
+                            <option value="Confirmed">Confirmed</option>
+                            <option value="Not Delivered">Not Delivered</option>
+                            <option value="Partial">Partial</option>
+                            <option value="New Menu">New Menu</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- MAIN INVENTORY TABLE CONTAINER -->
+                <div class="delivery-table-container">
+                    <table class="delivery-table">
+                        <colgroup>
+                            <col style="width: 17%;">
+                            <col style="width: 8%;">
+                            <col style="width: 11%;">
+                            <col style="width: 11%;">
+                            <col style="width: 10%;">
+                            <col style="width: 9%;">
+                            <col style="width: 14%;">
+                            <col style="width: 20%;">
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th>ITEM LIST</th>
+                                <th>UOM</th>
+                                <th>BEGINNING INV</th>
+                                <th>TRANSFER IN</th>
+                                <th>MIN STOCK</th>
+                                <th>REJECTS</th>
+                                <th>STATUS</th>
+                                <th>ACTIONS</th>
+                            </tr>
+                        </thead>
+                        <tbody id="deliveryTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- MODAL: Add Delivery Item -->
+            <div class="delivery-modal-backdrop hidden" id="addDeliveryModal">
+                <div class="delivery-modal menu-modal">
+                    <h3 id="deliveryModalTitle">Add New Menu</h3>
+                    <form id="addDeliveryForm">
+                        <input type="hidden" id="editDeliveryId">
+                        
+                        <div class="form-group">
+                            <label for="delItemName">Item Name</label>
+                            <input type="text" id="delItemName" placeholder="e.g. Agapita Bun" required>
+                        </div>
+                        
+                        <div class="form-row-2">
+                            <div class="form-group">
+                                <label for="delUom">UOM</label>
+                                <div class="select-wrapper">
+                                    <select id="delUom" required>
+                                        <option value="Serving">Serving</option>
+                                        <option value="Loaf">Loaf</option>
+                                        <option value="Pc">Pc</option>
+                                        <option value="Kg">Kg</option>
+                                        <option value="Bottle">Bottle</option>
+                                    </select>
+                                    <i class='bx bx-chevron-down select-arrow'></i>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="delBeginning">Quantity</label>
+                                <input type="number" id="delBeginning" min="0" value="0" required>
+                            </div>
+                        </div>
+
+                        <div class="form-row-2">
+                            <div class="form-group">
+                                <label for="delMinStock">Min Stock</label>
+                                <input type="number" id="delMinStock" min="0" value="0" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="delItemType">Type</label>
+                                <input type="text" id="delItemType" list="deliveryTypeList" placeholder="New Menu" required autocomplete="off">
+                                <datalist id="deliveryTypeList">
+                                    <option value="New Menu">
+                                    <option value="Burgers & Sandwiches">
+                                    <option value="Rice Meals">
+                                    <option value="Coffee Based">
+                                </datalist>
+                            </div>
+                        </div>
+
+                        <div class="form-row-2">
+                            <div class="form-group">
+                                <label for="delCategory">Category</label>
+                                <input type="text" id="delCategory" list="deliveryCategoryList" placeholder="Select or type category" required autocomplete="off">
+                                <datalist id="deliveryCategoryList">
+                                    <option value="Kitchen">
+                                    <option value="Beverage">
+                                    <option value="Cake & Pastry">
+                                </datalist>
+                            </div>
+                            <div class="form-group">
+                                <label for="delDate">Date</label>
+                                <input type="date" id="delDate" required>
+                            </div>
+                        </div>
+
+                        <div class="modal-buttons">
+                            <button type="button" class="btn-cancel-custom" id="closeAddDeliveryModal">Cancel</button>
+                            <button type="submit" class="btn-submit-custom" id="submitDeliveryBtn">Add</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- MODAL: Delivery History -->
+            <div class="delivery-modal-backdrop hidden" id="deliveryHistoryModal">
+                <div class="delivery-modal" style="max-width: 600px;">
+                    <h3>Delivery History</h3>
+                    
+                    <div class="form-group">
+                        <label>History View Type</label>
+                        <select id="deliveryHistoryTypeSelect">
+                            <option value="daily">Daily History</option>
+                            <option value="monthly">Monthly History</option>
+                            <option value="yearly">Yearly History</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group" id="deliveryFilterGroupDate">
+                        <label>Date</label>
+                        <input type="date" id="deliveryFilterDateInput">
+                    </div>
+
+                    <div class="form-group hidden" id="deliveryFilterGroupMonth">
+                        <label>Month</label>
+                        <select id="deliveryFilterMonthSelect">
+                            <option value="0">January</option>
+                            <option value="1">February</option>
+                            <option value="2">March</option>
+                            <option value="3">April</option>
+                            <option value="4">May</option>
+                            <option value="5">June</option>
+                            <option value="6">July</option>
+                            <option value="7">August</option>
+                            <option value="8">September</option>
+                            <option value="9">October</option>
+                            <option value="10">November</option>
+                            <option value="11">December</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group hidden" id="deliveryFilterGroupYear">
+                        <label>Year</label>
+                        <select id="deliveryFilterYearSelect">
+                            <option value="2026">2026</option>
+                            <option value="2025">2025</option>
+                            <option value="2024">2024</option>
+                        </select>
+                    </div>
+
+                    <div class="modal-buttons">
+                        <button type="button" class="btn-cancel" id="closeDeliveryHistoryModal">Cancel</button>
+                        <button type="button" class="btn-submit" id="applyDeliveryHistoryBtn">Next</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Three-dot Actions Dropdown Menu -->
+            <div class="delivery-dropdown-menu hidden" id="deliveryDropdownMenu">
+                <button class="dropdown-item edit-action"><i class='bx bx-edit-alt edit-icon'></i> Edit</button>
+                <button class="dropdown-item delete-action"><i class='bx bx-trash delete-icon'></i> Delete</button>
+            </div>
+
+            <!-- MODAL: Delete Delivery Confirmation -->
+            <div class="delivery-modal-backdrop hidden" id="deleteDeliveryModal">
+                <div class="delivery-modal delivery-delete-modal">
+                    <button type="button" class="delivery-delete-close" id="closeDeleteDeliveryModal" aria-label="Close">&times;</button>
+                    <h3 class="delivery-delete-title" id="deleteDeliveryModalTitle">Are you sure?</h3>
+                    <p class="delete-modal-subtitle">Delete <strong id="deleteDeliveryItemName"></strong>? You cannot undo this action.</p>
+                    <div class="modal-buttons delivery-delete-actions">
+                        <button type="button" class="btn-cancel" id="cancelDeleteDeliveryBtn">Cancel</button>
+                        <button type="button" class="btn-submit" id="confirmDeleteDeliveryBtn">Delete</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    
+        <!-- MENU -->
+        <section class="page-section hidden" id="menuPage">
+            <div class="menu-container">
+                
+                <!-- TOP BAR -->
+                <div class="menu-top-header">
+                    <div class="search-box">
+                        <i class='bx bx-search'></i>
+                        <input type="text" id="menuSearchInput" placeholder="Search...">
+                    </div>
+
+                    <div class="top-actions-right">
+                        <div class="category-dropdown-container">
+                            <button type="button" class="menu-top-category-btn" id="activeCategoryDropdownBtn">
+                                <i class='bx bx-slider-alt'></i> <span id="currentCategoryLabel">Kitchen</span>
+                            </button>
+                            <div class="category-dropdown-menu hidden" id="categoryDropdownMenu">
+                                <button type="button" class="dropdown-item active" data-section="Kitchen">Kitchen</button>
+                                <button type="button" class="dropdown-item" data-section="Cake & Pastry">Cake & Pastry</button>
+                                <button type="button" class="dropdown-item" data-section="Beverage">Beverage</button>
+                            </div>
+                        </div>
+
+                        <button type="button" class="btn-primary" id="openAddMenuModalBtn">
+                            <i class='bx bx-plus'></i> Add
+                        </button>
+                    </div>
+                </div>
+
+                <!-- SUB-CATEGORY PILLS BAR -->
+                <div class="menu-controls-bar">
+                    <div class="category-pills" id="categoryPillsContainer"></div>
+                </div>
+
+                <!-- SECTION: AVAILABLE -->
+                <div class="section-banner available-banner">Available</div>
+                <div class="menu-grid" id="availableGrid"></div>
+
+                <!-- SECTION: UNAVAILABLE -->
+                <div class="section-banner unavailable-banner">Unavailable</div>
+                <div class="menu-grid" id="unavailableGrid"></div>
+            </div>
+
+            <div id="menuDropdownMenu" class="action-dropdown-menu hidden">
+                <button type="button" class="edit-action" data-id="">
+                    <i class='bx bx-pencil'></i> Edit
+                </button>
+                <button type="button" class="delete-action" data-id="">
+                    <i class='bx bx-trash'></i> Delete
+                </button>
+            </div>
+
+            <!-- MODAL: ADD / EDIT NEW MENU -->
+            <div class="menu-modal-backdrop hidden" id="addMenuModal">
+                <div class="menu-modal">
+                    <h3 id="menuModalTitle">Add New Menu</h3>
+                    
+                    <form id="addMenuForm">
+                        <input type="hidden" id="editMenuId">
+
+                        <div class="form-group">
+                            <label for="menuItemName">Item Name</label>
+                            <input type="text" id="menuItemName" required placeholder="e.g. Agahan Burger">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="menuItemType">New Type</label>
+                            <div class="select-wrapper">
+                                <select id="menuItemType"></select>
+                                <i class='bx bx-chevron-down select-arrow'></i>
+                            </div>
+                        </div>
+
+                        <div class="form-row-2">
+                            <div class="form-group">
+                                <label for="menuItemCategory">Category</label>
+                                <input type="text" id="menuItemCategory" value="Kitchen" readonly>
+                            </div>
+                            <div class="form-group">
+                                <label for="menuItemPrice">Price</label>
+                                <input type="text" id="menuItemPrice" required placeholder="₱150.00">
+                            </div>
+                        </div>
+
+                        <div class="modal-buttons">
+                            <button type="button" class="btn-cancel-custom" id="closeAddMenuModal">Cancel</button>
+                            <button type="submit" class="btn-submit-custom" id="submitMenuBtn">Add</button>
+                        </div>
+                    </form>
+                </div>
+
+            </div>
+
+            <!-- MODAL: Delete Menu Confirmation -->
+            <div class="menu-modal-backdrop hidden" id="deleteMenuModal">
+                <div class="menu-modal menu-delete-modal">
+                    <h3 class="menu-delete-title" id="deleteMenuModalTitle">Are you sure?</h3><p class="delete-modal-subtitle">You cannot undo this action.</p>
+                    <div class="modal-buttons menu-delete-actions">
+                        <button type="button" class="btn-cancel-custom" id="cancelDeleteMenuBtn">Cancel</button>
+                        <button type="button" class="btn-submit-custom" id="confirmDeleteMenuBtn">Ok</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+<!-- STOCK ALERTS -->
+<section class="page-section hidden" id="stockAlertsPage">
+
+    <div class="stock-figma-layout">
+
+        <!-- LEFT: STOCK ALERTS -->
+        <div class="stock-main">
+
+            <!-- STOCK OVERVIEW -->
+            <div class="stock-overview">
+
+                <div class="stock-chart-area">
+
+                    <div class="stock-donut" id="stockDonut">
+                        <div class="stock-donut-center">
+                            <strong id="totalCount">14</strong>
+                            <span>Total</span>
+                        </div>
+                    </div>
+
+                    <div class="stock-legend">
+                        <div>
+                            <span class="legend-color red"></span>
+                            <span>Out of Stock</span>
+                            <span id="outLegend">5</span>
+                            <small id="outPercent">(25.7%)</small>
+                        </div>
+
+                        <div>
+                            <span class="legend-color yellow"></span>
+                            <span>Low Stock</span>
+                            <span id="lowLegend">3</span>
+                            <small id="lowPercent">(15.5%)</small>
+                        </div>
+
+                        <div>
+                            <span class="legend-color green"></span>
+                            <span>Well Stocked</span>
+                            <span id="goodLegend">3</span>
+                            <small id="goodPercent">(15.5%)</small>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- SUMMARY CARDS -->
+                <div class="stock-summary">
+
+                    <button class="stock-summary-card out"
+                            data-filter="Out of Stock">
+
+                        <span class="summary-icon"><i class="bx bx-cart-x"></i></span>
+                        <strong id="outCardCount">14</strong>
+                        <small>Out of Stock</small>
+
+                    </button>
+
+                    <button class="stock-summary-card low"
+                            data-filter="Low Stock">
+
+                        <span class="summary-icon"><i class="bx bx-bar-chart"></i></span>
+                        <strong id="lowCardCount">5</strong>
+                        <small>Low Stock</small>
+
+                    </button>
+
+                    <button class="stock-summary-card good"
+                            data-filter="Well Stocked">
+
+                        <span class="summary-icon"><i class="bx bx-check"></i></span>
+                        <strong id="goodCardCount">5</strong>
+                        <small>Well Stocked</small>
+
+                    </button>
+
+                </div>
+
+            </div>
+
+            <!-- SEARCH AND FILTER -->
+            <div class="stock-toolbar">
+
+                <div class="stock-search">
+                    <input
+                        type="text"
+                        id="stockSearch"
+                        placeholder="Search"
+                    >
+                    <span>⌕</span>
+                </div>
+
+                <button type="button"
+                        id="stockAllFilter"
+                        class="stock-all-btn active">
+                    ALL
+                </button>
+
+                <select id="stockStatusFilter">
+                    <option value="All">All Status</option>
+                    <option value="Out of Stock">Out of Stock</option>
+                    <option value="Low Stock">Low Stock</option>
+                    <option value="Well Stocked">Well Stocked</option>
+                </select>
+
+            </div>
+
+            <!-- INVENTORY TABLE -->
+            <div class="stock-table-container">
+
+                <table class="stock-table">
+
+                    <thead>
+                        <tr>
+                            <th>ITEM LIST</th>
+                            <th>UOM</th>
+                            <th>BEGINNING INV</th>
+                            <th>CURRENT</th>
+                            <th>MIN STOCK</th>
+                            <th>STATUS</th>
+                            <th>ACTION</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="stockTableBody"></tbody>
+
+                </table>
+
+                <div id="stockEmpty" class="stock-empty hidden">
+                    No inventory items found.
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- RIGHT: REQUEST FORM -->
+        <aside class="stock-request-panel hidden" id="stockRequestPanel">
+
+            <h3>Request</h3>
+
+            <form id="stockRequestForm" novalidate>
+
+                <div class="request-full">
+                    <label for="requestItemName">Item Name</label>
+                    <input
+                        type="text"
+                        id="requestItemName"
+                        required
+                    >
+                </div>
+
+                <div class="request-grid">
+
+                    <div>
+                        <label for="requestUom">UOM</label>
+                        <select id="requestUom">
+                            <option value="Serving">Serving</option>
+                            <option value="Piece">Piece</option>
+                            <option value="Kg">Kg</option>
+                            <option value="Liter">Liter</option>
+                            <option value="Bottle">Bottle</option>
+                            <option value="Pack">Pack</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="requestTransfer" id="requestTransferLabel">Transfer In</label>
+                        <input
+                            type="number"
+                            id="requestTransfer"
+                            value="0"
+                            min="1"
+                            required
+                        >
+                    </div>
+
+                    <div>
+                        <label for="requestMinStock">Min Stock</label>
+                        <input
+                            type="number"
+                            id="requestMinStock"
+                            value="0"
+                            min="0"
+                            required
+                        >
+                    </div>
+
+                    <div>
+                        <label for="requestCategory">Category</label>
+                        <select id="requestCategory">
+                            <option value="Kitchen">Kitchen</option>
+                            <option value="Beverage">Beverage</option>
+                            <option value="Cake & Pastry">Cake & Pastry</option>
+                            <option value="Others">Others</option>
+                        </select>
+                    </div>
+
+                </div>
+
+                <div class="request-buttons">
+
+                    <button type="button" id="stockCancelRequest">
+                        Cancel
+                    </button>
+
+                    <button type="submit">
+                        Request Submit
+                    </button>
+
+                </div>
+
+            </form>
+
+        </aside>
+
+    </div>
+
+</section>
+
+<!-- STOCK ALERT MESSAGE -->
+<div id="stockToast" class="stock-toast"></div>
+
+<!-- DELETE ITEM -->
+<div class="stock-modal-overlay hidden" id="stockDeleteModal">
+    <div class="stock-modal-card">
+        <h3 id="deleteMessage">Are you sure?</h3>
+        <p class="delete-modal-subtitle">You cannot undo this action.</p>
+
+        <div class="stock-modal-buttons">
+            <button type="button" id="deleteCancel">Cancel</button>
+            <button type="button" id="deleteConfirm">Ok</button>
+        </div>
+    </div>
+</div>
+
+<!-- EDIT ITEM MODAL (Stock Alerts Inline Edit) -->
+<div class="stock-modal-overlay hidden" id="stockEditModal">
+    <form class="stock-modal-card" id="stockEditForm">
+        <h3>Item Name</h3>
+        <input type="text" id="editName" required autocomplete="off">
+
+        <div class="stock-modal-buttons">
+            <button type="button" id="editCancel">Cancel</button>
+            <button type="submit">Confirm</button>
+        </div>
+    </form>
+</div>
+      <!-- DAILY INVENTORY: ADD ITEM POPUP -->
+<div class="stock-modal-overlay hidden" id="dailyAddModal">
+    <form class="stock-modal-card" id="dailyAddForm" novalidate>
+        <h3 id="dailyAddTitle">Enter Category:</h3>
+
+        <!-- Step 1: category dropdown -->
+        <select id="dailyAddSelect">
+            <option value="" disabled selected>Select category</option>
+            <option value="Kitchen">Kitchen</option>
+            <option value="Beverage">Beverage</option>
+            <option value="Cake & Pastry">Cake &amp; Pastry</option>
+        </select>
+
+        <!-- Step 2: item name-->
+        <input type="text" id="dailyAddInput" autocomplete="off" class="hidden">
+
+        <div class="stock-modal-buttons">
+            <button type="button" id="dailyAddCancel">Cancel</button>
+            <button type="submit" id="dailyAddNext">Enter</button>
+        </div>
+    </form>
+</div>
+
+<!-- TRANSACTION HISTORY -->
+<section class="page-section hidden" id="transactionsPage">
+
+    <div class="transaction-page">
+
+        
+
+        <!-- TOP CONTROLS -->
+        <div class="transaction-top">
+
+            <div class="sales-summary">
+                <span id="salesLabel">Today sales</span>
+<strong id="todaySales">₱0.00</strong>
+<small id="salesChange">+12.5% vs yesterday</small>
+            </div>
+
+            <div class="transaction-date-controls">
+
+                <div class="period-buttons">
+                    <button class="period-btn active" data-period="daily">
+                        Daily
+                    </button>
+
+                    <button class="period-btn" data-period="weekly">
+                        Weekly
+                    </button>
+
+                    <button class="period-btn" data-period="monthly">
+                        Monthly
+                    </button>
+                </div>
+
+                <input type="date" id="transactionDate" value="2026-12-07">
+
+            </div>
+
+        </div>
+
+        <!-- CHARTS -->
+        <div class="transaction-charts">
+
+            <!-- SALES BAR CHART -->
+            <div class="chart-card">
+
+                <div class="chart-heading">
+                    <span>Sales by day</span>
+                    <small id="chartSubtitle">Last 7 days</small>
+                </div>
+
+                <div class="sales-chart" id="transactionSalesChart">
+
+                    <div class="chart-y-labels">
+                        <span>₱5k</span>
+                        <span>₱4k</span>
+                        <span>₱3k</span>
+                        <span>₱2k</span>
+                        <span>₱0</span>
+                    </div>
+
+                    <div class="chart-bars" id="salesBars"></div>
+
+                </div>
+
+            </div>
+
+            <!-- PAYMENT BREAKDOWN -->
+            <div class="chart-card payment-chart-card">
+
+                <div class="chart-heading">
+                    <span>Payment Method Breakdown</span>
+                </div>
+
+                <div class="payment-chart-content">
+
+                    <div class="payment-labels">
+                        <span class="cash-label" id="cashPercentage">Cash 50%</span>
+                        <span class="ewallet-label" id="ewalletPercentage">E-wallet 25%</span>
+                    </div>
+
+                    <div class="payment-pie" id="paymentPie"></div>
+
+                    <span class="card-label" id="cardPercentage">Card 25%</span>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- TRANSACTION TOOLBAR -->
+        <div class="transaction-toolbar">
+
+            <div class="transaction-search">
+                <input
+                    type="search"
+                    id="transactionSearch"
+                    placeholder="Search"
+                >
+                <span>⌕</span>
+            </div>
+
+            <div class="transaction-filters">
+
+                <button class="transaction-filter active" data-filter="all">
+                    All Transactions
+                </button>
+
+                <button class="transaction-filter" data-filter="sales">
+                    Sales Transactions
+                </button>
+
+                <button class="transaction-filter" data-filter="cash">
+                    Cash Transactions
+                </button>
+
+            </div>
+
+            <div class="transaction-actions">
+
+               <button type="button" id="exportTransactions">
+    <i class='bx bx-arrow-out-up-square-half'></i> Export
+</button>
+
+<button type="button" id="printTransactions">
+    <i class='bx bx-printer'></i> Print Report
+</button>
+            </div>
+
+        </div>
+
+        <!-- TRANSACTION TABLE -->
+        <div class="transaction-table-container">
+
+            <table class="transaction-table">
+
+                <thead>
+                    <tr>
+                        <th>DATE</th>
+                        <th>RECEIPT NO.</th>
+                        <th>CUSTOMER</th>
+                        <th>ITEMS</th>
+                        <th>TOTAL</th>
+                        <th>PAYMENT</th>
+                        <th>CASHIER</th>
+                    </tr>
+                </thead>
+
+                <tbody id="transactionTableBody"></tbody>
+
+            </table>
+
+            <div class="transaction-empty" id="transactionEmpty">
+                No transactions found.
+            </div>
+
+        </div>
+
+    </div>
+
+</section>
+
+<!-- TRANSACTION DETAILS MODAL -->
+<div class="stock-modal-overlay hidden" id="transactionDetailsModal">
+    <div class="stock-modal-card txn-detail-card">
+        <div class="txn-detail-top">
+            <h3>Transaction Details</h3>
+            <button type="button" id="transactionDetailsClose" class="txn-detail-close" aria-label="Close">&times;</button>
+        </div>
+        <div id="transactionDetailsBody"></div>
+    </div>
+</div>
+
+        <!-- CASHIER DUTY PAGE -->
+<section class="page-section hidden" id="cashierDutyPage">
+
+    <div class="cashier-duty-container">
+
+        <!-- TOP SUMMARY -->
+        <div class="cashier-duty-top">
+
+            <div class="cashier-count-card">
+                <span>Today Cashier</span>
+
+                <div class="cashier-count-content">
+                    <span class="cashier-icon"><i class="bx bx-community"></i></span>
+                    <strong id="todayCashierCount">5</strong>
+                </div>
+            </div>
+
+            <div class="cashier-date-wrapper">
+               <i class='bx bx-calendar'></i>
+                <input type="date" id="cashierDate" value="2026-12-07">
+            </div>
+
+        </div>
+
+        <!-- TRANSACTION TABLE -->
+        <div class="cashier-transaction-container">
+
+            <!-- FILTERS AND ACTIONS -->
+            <div class="cashier-toolbar">
+
+                <div class="cashier-period-buttons">
+                    <button class="cashier-period-btn active"
+                            data-period="all" type="button">
+                        All
+                    </button>
+
+                    <button class="cashier-period-btn"
+                            data-period="daily" type="button">
+                        Daily
+                    </button>
+
+                    <button class="cashier-period-btn"
+                            data-period="weekly" type="button">
+                        Weekly
+                    </button>
+
+                    <button class="cashier-period-btn"
+                            data-period="monthly" type="button">
+                        Monthly
+                    </button>
+                </div>
+
+                <div class="cashier-action-buttons">
+                    <button type="button" id="cashierExportBtn" class="cashier-export-btn">
+    <i class='bx bx-arrow-out-up-square-half'></i> Export
+</button>
+
+<button type="button" id="cashierPrintBtn" class="cashier-print-btn">
+    <i class='bx bx-printer'></i> Print
+</button>
+                </div>
+
+            </div>
+
+            <!-- TABLE -->
+            <div class="cashier-table-wrapper">
+
+                <table class="cashier-table" id="cashierTable">
+
+                    <thead>
+                        <tr>
+                            <th>DATE</th>
+                            <th>CASHIER</th>
+                            <th>TIME IN</th>
+                            <th>TIME OUT</th>
+                            <th>OPENING CASH</th>
+                            <th>CASH SALES</th>
+                            <th>NON-CASH SALES</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="cashierTableBody">
+                    </tbody>
+
+                </table>
+
+                <div id="cashierEmptyMessage" class="cashier-empty">
+                    No transaction records found.
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</section>
+
+        <!-- DAILY INVENTORY -->
+<section class="page-section hidden" id="dailyInventoryPage">
+
+    <div class="daily-inventory-container">
+
+        <!-- TOP BAR -->
+        <div class="daily-inventory-top">
+
+            <div class="inventory-date-title" id="inventoryDateTitle">
+                November 11, 2026
+            </div>
+
+            <div class="inventory-top-actions">
+
+                <input type="date" id="inventoryDate">
+
+                <!-- Daily Inventory is read-only: Add Item / Save Report / Sync Live Data removed -->
+
+<button type="button" id="exportInventory">
+    <i class='bx bx-arrow-out-up-square-half'></i> Export
+</button>
+
+<button type="button" id="printInventory">
+    <i class='bx bx-printer'></i> Print
+</button>
+            </div>
+
+        </div>
+
+        <!-- INVENTORY TABLE -->
+        <div class="daily-inventory-table-container">
+
+            <table id="dailyInventoryTable">
+
+                <thead>
+                    <tr>
+                        <th>ITEM NAME</th>
+                        <th>BEGINNING INV</th>
+                        <th>TOTAL QTY SOLD</th>
+                        <th>WASTE</th>
+                        <th>TRANSFER IN</th>
+                        <th>TRANSFER OUT</th>
+                        <th>REJECTS</th>
+                        <th>MIN STOCK</th>
+                        <th>ENDING INV</th>
+                        <th>FINAL COUNT</th>
+                        <th>DIFFERENCE</th>
+                    </tr>
+                </thead>
+
+                <tbody id="dailyInventoryBody">
+                </tbody>
+
+            </table>
+
+            <div id="inventoryEmpty" class="inventory-empty">
+                No inventory records available.
+            </div>
+
+        </div>
+
+    </div>
+
+</section>
+
+        <!-- TRANSACTIONS -->
+    
+
+       <section class="page-section hidden" id="settingsPage">
+
+    <div class="settings-page">
+
+        <h2 class="settings-title">Settings</h2>
+        <p class="settings-subtitle">
+            Manage your account settings and system preferences
+        </p>
+
+        <div class="settings-layout">
+
+            <!-- LEFT MENU -->
+            <div class="settings-menu">
+
+               <button class="settings-menu-btn active" data-tab="general">
+    <i class='bx bx-info-circle'></i> General Information
+</button>
+
+<button class="settings-menu-btn" data-tab="users">
+    <i class='bx bx-group'></i> User Management
+</button>
+
+<button class="settings-menu-btn" data-tab="password">
+    <i class='bx bx-lock'></i> Change Password
+</button>
+
+<button class="settings-menu-btn" data-tab="reset">
+    <i class='bx bx-refresh-cw'></i> Reset User Password
+</button>
+
+<button class="settings-menu-btn" data-tab="notifications">
+    <i class='bx bx-bell'></i> Notification Settings
+</button>
+
+<button class="settings-menu-btn" data-tab="about">
+    <i class='bx bx-info-circle'></i> About
+</button>
+
+            </div>
+
+            <!-- RIGHT CONTENT -->
+            <div class="settings-main">
+
+                <!-- GENERAL INFORMATION -->
+                <div class="settings-tab-content active" id="general">
+
+                    <h3>General Information</h3>
+
+                    <p class="settings-description">
+                        Update your profile and organization details.
+                    </p>
+
+                    <hr>
+
+                    <h4>Admin Profile</h4>
+
+                    <div class="settings-profile">
+
+                        <div class="settings-avatar">
+
+                            <img id="settingsProfileImage" alt="Admin Profile">
+
+                            <span id="settingsProfileInitial">M</span>
+
+                        </div>
+
+                        <div class="settings-profile-info">
+                            <strong>Makoy</strong>
+                            <small>Administrator</small>
+                        </div>
+
+                        <div class="settings-profile-actions">
+
+                         <button id="settingsChangePhoto" type="button">
+    <i class='bx bx-camera'></i> Change Photo
+</button>
+
+<button id="settingsRemovePhoto" type="button">
+    <i class='bx bx-trash'></i> Remove
+</button>
+
+                            <input
+                                type="file"
+                                id="settingsPhotoInput"
+                                accept="image/*"
+                                hidden
+                            >
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <!-- USER MANAGEMENT -->
+                <div class="settings-tab-content" id="users">
+
+                    <h3>User Management</h3>
+                    <p class="settings-description">
+                        Manage system users and their account access.
+                    </p>
+
+                    <hr>
+
+                    <button type="button" id="settingsAddUser">
+                        + Add User
+                    </button>
+
+                    <div id="settingsUserList"></div>
+
+                </div>
+
+                <!-- CHANGE PASSWORD -->
+                <div class="settings-tab-content" id="password">
+
+                    <h3>Change Password</h3>
+                    <p class="settings-description">
+                        Update your account password.
+                    </p>
+
+                    <hr>
+
+                    <form id="settingsPasswordForm">
+
+                        <label>Current Password</label>
+                        <input type="password" id="oldPassword" required>
+
+                        <label>New Password</label>
+                        <input type="password" id="newPassword" required minlength="8">
+
+                        <label>Confirm New Password</label>
+                        <input type="password" id="confirmNewPassword" required>
+
+                        <button type="submit">Update Password</button>
+
+                    </form>
+
+                </div>
+
+                <!-- RESET PASSWORD -->
+                <div class="settings-tab-content" id="reset">
+
+                    <h3>Reset User Password</h3>
+                    <p class="settings-description">
+                        Reset the password of a system user.
+                    </p>
+
+                    <hr>
+
+                    <form id="settingsResetForm">
+
+                        <label>Select User</label>
+                        <select id="resetUserSelect" required>
+                            <option value="">Select User</option>
+                            <option value="Cashier">Cashier</option>
+                            <option value="Inventory Staff">Inventory Staff</option>
+                        </select>
+
+                        <label>New Temporary Password</label>
+                        <input type="password" id="resetNewPassword" required minlength="8">
+
+                        <button type="submit">Reset Password</button>
+
+                    </form>
+
+                </div>
+
+                <!-- NOTIFICATIONS -->
+                <div class="settings-tab-content" id="notifications">
+
+                    <h3>Notification Settings</h3>
+                    <p class="settings-description">
+                        Manage your system notification preferences.
+                    </p>
+
+                    <hr>
+
+                    <div class="settings-notification">
+                        <span>Low Stock Alerts</span>
+                        <input type="checkbox" id="lowStockAlert" checked>
+                    </div>
+
+                    <div class="settings-notification">
+                        <span>Inventory Updates</span>
+                        <input type="checkbox" id="inventoryAlert" checked>
+                    </div>
+
+                    <div class="settings-notification">
+                        <span>Daily Reports</span>
+                        <input type="checkbox" id="dailyReportAlert">
+                    </div>
+
+                    <button type="button" id="saveNotificationSettings">
+                        Save Preferences
+                    </button>
+
+                </div>
+
+                <!-- ABOUT -->
+                <div class="settings-tab-content" id="about">
+
+                    <h3>About</h3>
+                    <p class="settings-description">
+                        System information and details.
+                    </p>
+
+                    <hr>
+
+                    <div class="settings-about">
+                        <h2>CAFÉ AGAPITA</h2>
+                        <p>Web-Based Inventory Management System</p>
+                        <p>Version 1.0.0</p>
+                        <p>Client: Café Agapita - Silang</p>
+                        <p>© 2026 Café Agapita</p>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</section>
+   
+<!-- ADD USER POPUP -->
+<div class="stock-modal-overlay hidden" id="addUserModal">
+    <form class="stock-modal-card" id="addUserForm" novalidate>
+        <h3>Add User</h3>
+
+        <input type="text" id="newUserName" placeholder="Enter name" autocomplete="off">
+
+        <select id="newUserRole">
+            <option value="" disabled selected>Select role</option>
+            <option value="Administrator">Administrator</option>
+            <option value="Cashier">Cashier</option>
+            <option value="Inventory Staff">Inventory Staff</option>
+        </select>
+
+        <div class="stock-modal-buttons">
+            <button type="button" id="addUserCancel">Cancel</button>
+            <button type="submit">Add</button>
+        </div>
+    </form>
+</div>
+
+<!-- LOGOUT CONFIRMATION MODAL -->
+<div class="stock-modal-overlay hidden" id="logoutConfirmModal">
+    <div class="stock-modal-card">
+        <h3>Logging out?</h3>
+        <p style="color:#556b60; margin-bottom:18px;">You are about to log out to your account.</p>
+        <div class="stock-modal-buttons">
+            <button type="button" id="logoutCancelBtn">Cancel</button>
+            <button type="button" id="logoutConfirmBtn">Yes, logout</button>
+        </div>
+    </div>
+</div>
+
+    </main>
+
+    <!-- Toast Notification -->
+    <div class="toast" id="toast" role="status"></div>
+
+    <!-- JAVASCRIPT -->
+    <script src="admin.js?v=20261208a"></script>
+    <script>
+        function showToast(message) {
+            const toast = document.getElementById("toast");
+            if (!toast) return;
+            toast.textContent = message;
+            toast.classList.add("show");
+            clearTimeout(showToast.timer);
+            showToast.timer = setTimeout(() => { toast.classList.remove("show"); }, 2200);
+        }
+    </script>
+
+</body>
+</html>

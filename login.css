@@ -1,0 +1,221 @@
+/*
+  Login Page Styles - Authentication Interface
+  Contains styling for login form, background, and error messaging
+*/
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+html {
+    min-height: 100%;
+    font-family: "Poppins", Arial, sans-serif;
+    font-synthesis: none;
+}
+body,input,button {
+    font-family: "Poppins", Arial, sans-serif;
+}
+body {
+    min-height: 100vh;
+    background: #39291d;
+}
+.background {
+    position: fixed;
+    inset: -12px;
+    background-image: url("assets/images/background.login2.0.png");
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    filter: blur(15px);
+    transform: scale(1.02);
+    z-index: -1;
+    pointer-events: none;
+
+}
+.login-container {
+    position: relative;
+    z-index: 1;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 24px;
+}
+.login-card {
+    width: 100%;
+    max-width: 500px;
+    padding: 40px 30px 18px;
+    border: 1px solid rgba(255,255,255,0.65);
+    border-radius: 30px;
+    background: rgba(255,255,255,0.16);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    color: #fff;
+}
+.logo-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin-bottom: 20px;
+}
+.logo-container img {
+    display: block;
+    width: 250px;
+    max-width: 100%;
+    height: auto;
+    object-fit: contain;
+}
+.login-card h1,.login-card .subtitle,.login-card footer {
+    text-align: center;
+}
+.login-card h1 {
+    margin-bottom: 0;
+    font-size: 27px;
+    font-weight: 500;
+    line-height: 1.5;
+}
+.login-card .subtitle {
+    margin: 0 0 16px;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.6;
+}
+.login-card label {
+    display: block;
+    margin: 16px 0 5px;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.5;
+}
+.login-card input {
+    display: block;
+    width: 100%;
+    height: 50px;
+    padding: 12px 16px;
+    border: 1px solid rgba(255,255,255,0.75);
+    border-radius: 12px;
+    background: transparent;
+    color: #fff;
+    font-family: "Poppins", Arial, sans-serif;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.5;
+    outline: none;
+    box-shadow: none;
+    appearance: none;
+    -webkit-appearance: none;
+    transition: border-color 0.2s ease;
+}
+.login-card input::placeholder {
+    color: rgba(255,255,255,0.8);
+    opacity: 1;
+    font-family: "Poppins", Arial, sans-serif;
+    font-size: 16px;
+    font-weight: 400;
+}
+.login-card input:focus {
+    background: transparent;
+    border-color: #fff;
+    outline: none;
+    box-shadow: none;
+}
+.login-card input:-webkit-autofill,.login-card input:-webkit-autofill:hover,.login-card input:-webkit-autofill:focus {
+    -webkit-text-fill-color: #fff;
+    -webkit-box-shadow: 0 0 0 1000px transparent inset;
+    transition: background-color 9999s ease-in-out 0s;
+}
+.login-card input::-ms-reveal {
+    display: none;
+}
+.password-container {
+    position: relative;
+    width: 100%;
+}
+.login-card .password-container input {
+    padding-right: 48px;
+}
+.login-card .toggle-password {
+    position: absolute;
+    top: 50%;
+    right: 10px;
+    transform: translateY(-50%);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 32px;
+    height: 32px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: #fff;
+    cursor: pointer;
+}
+.toggle-password i {
+    font-size: 21px;
+    line-height: 1;
+    pointer-events: none;
+}
+.toggle-password:hover {
+    background: rgba(255,255,255,0.12);
+}
+.toggle-password:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+.login-card .login-error {
+    margin: 10px 0 0;
+    color: #ffe0e0;
+    font-size: 12px;
+    font-weight: 400;
+    text-align: left;
+}
+.login-error[hidden] {
+    display: none;
+}
+.login-card .sign-in-button {
+    display: block;
+    width: 100%;
+    margin-top: 44px;
+    padding: 12px;
+    border: none;
+    border-radius: 11px;
+    background: #20372c;
+    color: #fff;
+    font-size: 20px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 0.2s ease,transform 0.15s ease;
+}
+.login-card .sign-in-button:active {
+    transform: scale(0.99);
+}
+.login-card .sign-in-button:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+}
+.login-card footer {
+    margin-top: 27px;
+    font-size: 10px;
+    font-weight: 400;
+}
+
+.header-title {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.header-title h1 {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 700;
+    color: #222;
+}
+
+.header-title p {
+    margin: 0;
+    font-size: 14px;
+    color: #777;
+}

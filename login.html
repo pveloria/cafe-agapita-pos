@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<!--
+  Login page - User authentication entry point
+  Handles login form submission and redirects based on user role
+-->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Café Agapita Login</title>
+
+    <link rel="stylesheet" href="login.css">
+
+    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+</head>
+<body>
+
+    <div class="background"></div>
+
+    <main class="login-container">
+        <section class="login-card">
+
+            <div class="logo-container">
+                <img src="assets/images/logo_login.png" alt="Cafe Agapita logo">
+            </div>
+
+            <h1>Welcome Back!</h1>
+            <p class="subtitle">Sign in to your management account.</p>     
+
+            <form id="loginForm">
+
+                <label for="username">Username</label>
+                <input
+                    type="text"
+                    id="username"
+                    placeholder="Enter username"
+                    autocomplete="username"
+                    required
+                >
+
+                <label for="password">Password</label>
+
+                <div class="password-container">
+                    <input
+                        type="password"
+                        id="password"
+                        placeholder="Enter password"
+                        autocomplete="current-password"
+                        required
+                    >
+
+                    <button
+                        type="button"
+                        class="toggle-password"
+                        id="togglePassword"
+                        aria-label="Show password"
+                        aria-pressed="false"
+                    >
+                        <i class="bx bx-show" aria-hidden="true"></i>
+                    </button>
+                </div>
+
+                <p id="loginError" class="login-error" role="alert" hidden>
+                    Invalid username or password.
+                </p>
+
+                <button type="submit" class="sign-in-button">
+                    Sign in
+                </button>
+
+            </form>
+
+            <footer>Acienda Branch</footer>
+
+        </section>
+    </main>
+
+    <script src="api-client.js?v=20261207c"></script>
+    <script src="login.js?v=20261207c"></script>
+
+</body>
+</html>

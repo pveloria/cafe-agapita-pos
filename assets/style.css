@@ -1,0 +1,355 @@
+/*
+  Global Styles - Core Design System
+  Contains shared variables, typography, and base styles used across all pages
+*/
+:root {
+  --bg: #f6f1ea;
+  --card: #fff;
+  --ink: #2b2118;
+  --mut: #7a6b5d;
+  --brand: #6b3f1d;
+  --brand2: #a8672e;
+  --ok: #2e7d32;
+  --err: #b3261e;
+  --line: #e4d9cc;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font:
+    15px/1.45 system-ui,
+    Segoe UI,
+    Roboto,
+    sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+a {
+  color: var(--brand2);
+}
+h1 {
+  margin: 0.2em 0 0.6em;
+  font-size: 1.6rem;
+}
+h2 {
+  font-size: 1.15rem;
+  margin: 1.4em 0 0.5em;
+}
+h3 {
+  margin: 0.2em 0 0.5em;
+}
+.top {
+  background: var(--brand);
+  color: #fff;
+  padding: 0.5rem 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+}
+.top nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.2rem;
+  flex: 1;
+}
+.top nav a {
+  color: #f3e3d0;
+  text-decoration: none;
+  padding: 0.2rem 0.55rem;
+  border-radius: 6px;
+}
+.top nav a:hover,
+.top nav a.on {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+.who {
+  font-size: 0.85rem;
+}
+.who a {
+  color: #fff;
+}
+.wrap {
+  max-width: 1250px;
+  margin: 1rem auto;
+  padding: 0 1rem 3rem;
+}
+.card,
+form.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 1rem;
+  margin: 0.6rem 0;
+}
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0.7rem;
+  align-items: end;
+}
+label {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.82rem;
+  color: var(--mut);
+  gap: 0.2rem;
+}
+label.chk {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+input,
+select,
+textarea {
+  font: inherit;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid #cdbfae;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+  width: 100%;
+}
+input[type="checkbox"],
+input[type="radio"] {
+  width: auto;
+}
+button,
+.btn {
+  font: inherit;
+  padding: 0.45rem 0.9rem;
+  border: 0;
+  border-radius: 6px;
+  background: var(--brand);
+  color: #fff;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+}
+button:hover,
+.btn:hover {
+  background: var(--brand2);
+}
+button.sec,
+.btn.sec {
+  background: #e9dfd2;
+  color: var(--ink);
+}
+button.danger {
+  background: var(--err);
+}
+button.sm {
+  padding: 0.2rem 0.55rem;
+  font-size: 0.82rem;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+th,
+td {
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+th {
+  background: #efe6da;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--mut);
+}
+td.n,
+th.n {
+  text-align: right;
+}
+.tblwrap {
+  overflow-x: auto;
+}
+.flash {
+  padding: 0.6rem 0.9rem;
+  border-radius: 8px;
+  margin: 0.5rem 0;
+}
+.flash.ok {
+  background: #e3f3e4;
+  color: #1b5e20;
+}
+.flash.err {
+  background: #fde7e5;
+  color: #8c1d18;
+}
+.badge {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  background: #e9dfd2;
+}
+.badge.ok {
+  background: #d7efd9;
+  color: #1b5e20;
+}
+.badge.warn {
+  background: #fff0c2;
+  color: #7a5a00;
+}
+.badge.bad {
+  background: #fbd9d6;
+  color: #8c1d18;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 0.8rem;
+}
+.tile {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.9rem;
+}
+.tile b {
+  display: block;
+  font-size: 1.6rem;
+}
+.tile span {
+  color: var(--mut);
+  font-size: 0.85rem;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.mut {
+  color: var(--mut);
+}
+.right {
+  text-align: right;
+}
+.login {
+  max-width: 360px;
+  margin: 12vh auto;
+}
+/* POS */
+.pos {
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  gap: 1rem;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .pos {
+    grid-template-columns: 1fr;
+  }
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.6rem;
+}
+.chips button {
+  background: #e9dfd2;
+  color: var(--ink);
+}
+.chips button.on {
+  background: var(--brand);
+  color: #fff;
+}
+.menugrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.6rem;
+}
+.prod {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.8rem;
+  text-align: left;
+  color: var(--ink);
+}
+.prod:hover {
+  border-color: var(--brand2);
+  background: #fff8ef;
+}
+.prod b {
+  display: block;
+}
+.prod span {
+  color: var(--brand2);
+}
+.cartline {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px dashed var(--line);
+}
+.cartline small {
+  color: var(--mut);
+  display: block;
+}
+.qty {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+}
+.qty button {
+  padding: 0.05rem 0.5rem;
+}
+dialog {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  max-width: 420px;
+  width: 92%;
+}
+fieldset {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin: 0.5rem 0;
+}
+.receipt {
+  max-width: 340px;
+  margin: 1rem auto;
+  background: #fff;
+  padding: 1rem;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 13px;
+  border: 1px dashed #999;
+}
+.receipt hr {
+  border: 0;
+  border-top: 1px dashed #999;
+}
+.receipt .l {
+  display: flex;
+  justify-content: space-between;
+}
+@media print {
+  .top,
+  .noprint {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+  .receipt {
+    border: 0;
+    margin: 0;
+  }
+}
